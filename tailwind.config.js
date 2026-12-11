@@ -16,7 +16,7 @@ export default {
         sm: '0 1px 3px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.02)',
       },
       fontFamily: {
-        sans: ['"Inter"', '"Pretendard Variable"', '"Pretendard"', '-apple-system', 'BlinkMacSystemFont', '"Apple SD Gothic Neo"', 'system-ui', 'sans-serif'],
+        sans: ['"Inter Variable"', '-apple-system', 'BlinkMacSystemFont', '"Apple SD Gothic Neo"', 'system-ui', 'sans-serif'],
       },
     },
   },

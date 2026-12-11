@@ -10,6 +10,7 @@
     "test:grader": "tsx scripts/grader.test.ts"
   },
   "dependencies": {
+    "@fontsource-variable/inter": "^5.3.1",
     "dexie": "^4.4.7",
     "dexie-react-hooks": "^4.4.0",
     "lucide-react": "^1.89.0",
