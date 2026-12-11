@@ -1,0 +1,74 @@
+import { useRef, useState } from 'react'
+import { db, exportAll, importAll, saveSettings, useSettings } from '../db'
+import { seedSamples } from '../seed'
+import { Btn, Header, Seg } from '../components/ui'
+import type { Route } from '../App'
+
+const Row = ({ title, desc, children }: { title: string; desc?: string; children: React.ReactNode }) => (
+  <div className="py-4 border-b border-line">
+    <div className="font-medium">{title}</div>
+    {desc && <div className="text-xs text-sub mt-0.5 mb-2 leading-relaxed">{desc}</div>}
+    <div className="mt-2">{children}</div>
+  </div>
+)
+
+export default function Settings({ go }: { go: (r: Route) => void }) {
+  const st = useSettings()
+  const file = useRef<HTMLInputElement>(null)
+  const [msg, setMsg] = useState('')
+
+  const doExport = async () => {
+    const data = await exportAll()
+    const name = `wordtest-backup-${new Date().toISOString().slice(0, 10)}.json`
+    const blob = new Blob([JSON.stringify(data)], { type: 'application/json' })
+    const f = new File([blob], name, { type: 'application/json' })
+    if (navigator.canShare?.({ files: [f] })) {
+      try { await navigator.share({ files: [f], title: name }); setMsg('공유 시트로 내보냈습니다.'); return } catch { /* 취소 시 아래 다운로드로 */ }
+    }
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(blob)
+    a.download = name
+    a.click()
+    setMsg('백업 파일을 저장했습니다.')
+  }
+  const doImport = async (f?: File) => {
+    if (!f) return
+    if (!confirm('현재 데이터가 모두 백업 파일 내용으로 교체됩니다. 계속할까요?')) return
+    try { await importAll(JSON.parse(await f.text())); setMsg('복원 완료') } catch (e: any) { setMsg('복원 실패: ' + e.message) }
+  }
+
+  return (
+    <>
+      <Header title="설정" onBack={() => go({ n: 'home' })} />
+      <div className="max-w-2xl mx-auto px-4 pb-10">
+        <Row title="채점 모드" desc="엄격: 복수 뜻 중 일부만 써도 오답 재시험에 포함 (기본). 관대: 부분 정답도 정답 처리. 다음 시험부터 적용됩니다.">
+          <Seg value={st.gradeMode} onChange={(v) => saveSettings({ gradeMode: v })} options={[{ v: 'strict', label: '엄격 (기본)' }, { v: 'lenient', label: '관대' }]} />
+        </Row>
+        <Row title="영어 발음" desc="TTS 받아쓰기·🔊 에 사용 (스페인어는 es-ES 고정)">
+          <Seg value={st.enVoice} onChange={(v) => saveSettings({ enVoice: v })} options={[{ v: 'en-GB', label: 'en-GB 영국' }, { v: 'en-US', label: 'en-US 미국' }]} />
+        </Row>
+        <Row title="손가락 필기" desc="자동: 아이패드는 애플펜슬만 필기(손가락은 UI 조작·팜 리젝션), 아이폰은 손가락 필기.">
+          <Seg value={st.fingerWrite} onChange={(v) => saveSettings({ fingerWrite: v })} options={[{ v: 'auto', label: '자동' }, { v: 'on', label: '항상 허용' }, { v: 'off', label: '펜만' }]} />
+        </Row>
+        <Row title="데이터 백업 / 복원" desc="폴더·세트·단어·별표·오답 기록·설정 전체를 JSON 으로 저장합니다.">
+          <div className="flex flex-wrap gap-2">
+            <Btn onClick={doExport}>JSON 백업 내보내기</Btn>
+            <Btn onClick={() => file.current?.click()}>백업에서 복원</Btn>
+            <input ref={file} type="file" accept="application/json,.json" hidden onChange={(e) => { doImport(e.target.files?.[0]); e.target.value = '' }} />
+          </div>
+        </Row>
+        <Row title="샘플 데이터">
+          <Btn onClick={async () => { await seedSamples(); setMsg('샘플 폴더를 추가했습니다.') }}>샘플 폴더 다시 추가</Btn>
+        </Row>
+        <Row title="초기화" desc="모든 데이터를 삭제합니다. 되돌릴 수 없습니다.">
+          <Btn onClick={async () => {
+            if (!confirm('정말 모든 데이터를 삭제할까요?')) return
+            await Promise.all([db.folders.clear(), db.sets.clear(), db.words.clear(), db.kv.delete('activeQuiz')])
+            setMsg('삭제했습니다.')
+          }}>전체 삭제</Btn>
+        </Row>
+        {msg && <div className="mt-4 text-sm rounded-lg bg-surface px-3 py-2">{msg}</div>}
+      </div>
+    </>
+  )
+}

@@ -1,0 +1,39 @@
+import { useCallback, useState } from 'react'
+import Home from './pages/Home'
+import FolderPage from './pages/FolderPage'
+import SetPage from './pages/SetPage'
+import Quiz from './pages/Quiz'
+import Result from './pages/Result'
+import Settings from './pages/Settings'
+
+export type Route =
+  | { n: 'home' }
+  | { n: 'folder'; id: number }
+  | { n: 'set'; id: number }
+  | { n: 'quiz' }
+  | { n: 'result' }
+  | { n: 'settings' }
+
+const load = (): Route => {
+  // 사파리 PWA 새로고침 시 풀던 시험으로 복귀
+  if (localStorage.getItem('inQuiz')) return { n: 'quiz' }
+  try { return JSON.parse(sessionStorage.getItem('route') ?? '') as Route } catch { return { n: 'home' } }
+}
+
+export default function App() {
+  const [route, setRoute] = useState<Route>(load)
+  const go = useCallback((r: Route) => {
+    sessionStorage.setItem('route', JSON.stringify(r))
+    window.scrollTo(0, 0)
+    setRoute(r)
+  }, [])
+
+  switch (route.n) {
+    case 'folder': return <FolderPage id={route.id} go={go} />
+    case 'set': return <SetPage id={route.id} go={go} />
+    case 'quiz': return <Quiz go={go} />
+    case 'result': return <Result go={go} />
+    case 'settings': return <Settings go={go} />
+    default: return <Home go={go} />
+  }
+}
