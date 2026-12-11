@@ -3,8 +3,21 @@ export default {
   content: ['./index.html', './src/**/*.{ts,tsx}'],
   theme: {
     extend: {
-      colors: { line: '#e5e5e5', surface: '#f5f5f5', sub: '#737373', ink: '#0a0a0a', bad: '#dc2626' },
-      fontFamily: { sans: ['-apple-system', 'BlinkMacSystemFont', '"Apple SD Gothic Neo"', '"Pretendard"', '"Noto Sans KR"', 'system-ui', 'sans-serif'] },
+      colors: {
+        bg: '#F7F8FA',
+        surface: '#F1F3F5',
+        line: 'rgba(0, 0, 0, 0.06)',
+        sub: '#71717A',
+        ink: '#18181B',
+        bad: '#DC2626',
+      },
+      boxShadow: {
+        xs: '0 1px 2px rgba(0, 0, 0, 0.06), 0 0 0 1px rgba(0, 0, 0, 0.03)',
+        sm: '0 1px 3px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.02)',
+      },
+      fontFamily: {
+        sans: ['"Inter"', '"Pretendard Variable"', '"Pretendard"', '-apple-system', 'BlinkMacSystemFont', '"Apple SD Gothic Neo"', 'system-ui', 'sans-serif'],
+      },
     },
   },
   plugins: [],

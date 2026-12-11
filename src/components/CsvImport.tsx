@@ -47,29 +47,34 @@ export default function CsvImport({ folders, presetFolderId, defaultLang, onClos
 
   return (
     <Modal title="CSV 업로드" onClose={onClose}>
-      <p className="text-xs text-sub mb-3 leading-relaxed">
-        필수 컬럼 <b>foreign</b>(외국어), <b>korean</b>(뜻). 선택 컬럼 <b>unit</b>(세트명)이 있으면 하나의 CSV가 폴더 안의 여러 세트로 자동 분할됩니다.
+      <p className="text-xs text-sub mb-4 leading-relaxed">
+        필수 컬럼 <b className="text-ink font-medium">foreign</b>(외국어), <b className="text-ink font-medium">korean</b>(뜻). 선택 컬럼 <b className="text-ink font-medium">unit</b>(세트명)이 있으면 하나의 CSV가 폴더 안의 여러 세트로 자동 분할됩니다.
       </p>
-      <input type="file" accept=".csv,.tsv,.txt,text/csv" onChange={(e) => pick(e.target.files?.[0])} className="block w-full text-sm mb-3 file:mr-3 file:h-10 file:px-4 file:rounded-lg file:border file:border-line file:bg-white" />
+      <input
+        type="file"
+        accept=".csv,.tsv,.txt,text/csv"
+        onChange={(e) => pick(e.target.files?.[0])}
+        className="block w-full text-sm text-sub mb-4 file:mr-3 file:h-10 file:px-4 file:rounded-xl file:border file:border-black/[0.08] file:bg-white file:text-ink file:font-medium file:shadow-sm hover:file:bg-zinc-50 file:transition-colors file:cursor-pointer"
+      />
       {err && <div className="text-bad text-sm mb-3">{err}</div>}
       {rows.length > 0 && (
         <>
-          <div className="rounded-lg bg-surface p-3 text-sm mb-3">
-            단어 {rows.length}개 · 세트 {units.size}개
-            <ul className="mt-1 text-sub text-xs max-h-24 overflow-auto">
+          <div className="rounded-xl bg-[#F1F3F5] p-3.5 text-sm text-ink mb-4">
+            <div className="font-medium tabular-nums">단어 {rows.length}개 · 세트 {units.size}개</div>
+            <ul className="mt-1.5 text-sub text-xs max-h-24 overflow-auto space-y-0.5 tabular-nums">
               {[...units].map(([n, c]) => <li key={n}>{n} ({c})</li>)}
             </ul>
           </div>
           <Field label="저장할 폴더">
             <select className={inputCls} value={target} onChange={(e) => setTarget(e.target.value)}>
-              <option value="new">+ 새 폴더 만들기</option>
+              <option value="new">새 폴더 만들기</option>
               {folders.map((f) => <option key={f.id} value={f.id}>{f.name} ({f.lang.toUpperCase()})</option>)}
             </select>
           </Field>
           {target === 'new' && (
             <>
               <Field label="새 폴더 이름"><input className={inputCls} value={newName} onChange={(e) => setNewName(e.target.value)} /></Field>
-              <div className="mb-3"><Seg value={lang} onChange={setLang} options={[{ v: 'es', label: '스페인어(ES)' }, { v: 'en', label: '영어(EN)' }]} /></div>
+              <div className="mb-4"><Seg value={lang} onChange={setLang} options={[{ v: 'es', label: '스페인어(ES)' }, { v: 'en', label: '영어(EN)' }]} /></div>
             </>
           )}
           <Btn primary className="w-full" disabled={busy} onClick={run}>가져오기</Btn>

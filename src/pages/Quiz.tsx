@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Check, ChevronLeft, ChevronRight, Eraser, Pen, Star, Triangle, Undo2, Volume2, X } from 'lucide-react'
 import { db, saveSettings, useSettings } from '../db'
 import { gradeTyping } from '../lib/grader'
 import { buildItems, dirFor, promptAnswer, shuffleArr, isWrong } from '../lib/quiz'
@@ -171,23 +172,50 @@ export default function Quiz({ go }: { go: (r: Route) => void }) {
   }
 
   return (
-    <div className="fixed inset-0 flex flex-col bg-white safe-t safe-b noselect">
-      <div className="shrink-0">
-        <div className="flex items-center gap-2 px-3 h-12">
-          <button className="w-9 h-9 text-xl" onClick={exit} title="나가기 (임시저장됨)">✕</button>
-          <div className="font-medium truncate">{s.title}</div>
-          <div className="ml-auto text-sm text-sub tabular-nums">{doneCount}/{s.items.length}</div>
+    <div className="fixed inset-0 flex flex-col bg-[#F7F8FA] safe-t safe-b noselect">
+      <div className="shrink-0 bg-white">
+        <div className="flex items-center gap-2 px-4 h-13 py-2">
+          <button
+            className="w-9 h-9 -ml-1.5 rounded-lg inline-flex items-center justify-center text-sub hover:text-ink hover:bg-black/[0.05] transition-colors"
+            onClick={exit}
+            title="나가기 (임시저장됨)"
+            aria-label="나가기"
+          >
+            <X size={19} strokeWidth={1.5} />
+          </button>
+          <div className="font-semibold text-[15px] tracking-tight text-ink truncate">{s.title}</div>
+          <div className="ml-auto text-xs font-medium text-sub tabular-nums px-2 py-1 rounded-md bg-[#F1F3F5]">
+            {doneCount} / {s.items.length}
+          </div>
         </div>
-        <div className="h-px bg-line"><div className="h-px bg-ink transition-all" style={{ width: `${pct}%` }} /></div>
-        <div className="flex flex-wrap items-center gap-2 px-3 py-2 border-b border-line">
-          <Seg small disabled={s.mode === 'tts'} value={s.direction} onChange={(v) => reflow(v, s.shuffle)}
-            options={[{ v: 'f2k', label: '외→한' }, { v: 'k2f', label: '한→외' }, { v: 'cross', label: '교차' }]} />
+        <div className="h-[2px] bg-black/[0.05]">
+          <div className="h-[2px] bg-ink transition-all duration-300" style={{ width: `${pct}%` }} />
+        </div>
+        <div className="flex flex-wrap items-center gap-2 px-4 py-2.5 border-b border-black/[0.06]">
+          <Seg
+            small
+            disabled={s.mode === 'tts'}
+            value={s.direction}
+            onChange={(v) => reflow(v, s.shuffle)}
+            options={[{ v: 'f2k', label: '외→한' }, { v: 'k2f', label: '한→외' }, { v: 'cross', label: '교차' }]}
+          />
           <Toggle small on={s.shuffle} onChange={(v) => reflow(s.direction, v)} label="순서 섞기" />
           <Seg small value={s.input} onChange={setInput} options={[{ v: 'pen', label: '필기' }, { v: 'type', label: '타이핑' }]} />
           {s.input === 'pen' && (
-            <div className="ml-auto flex gap-2">
-              <Seg small value={tool} onChange={setTool} options={[{ v: 'pen', label: '펜' }, { v: 'eraser', label: '지우개' }]} />
-              <Btn small onClick={undo}>되돌리기</Btn>
+            <div className="ml-auto flex items-center gap-1.5">
+              <Seg
+                small
+                value={tool}
+                onChange={setTool}
+                options={[
+                  { v: 'pen', label: <span className="inline-flex items-center gap-1"><Pen size={12} strokeWidth={1.5} />펜</span> },
+                  { v: 'eraser', label: <span className="inline-flex items-center gap-1"><Eraser size={12} strokeWidth={1.5} />지우개</span> },
+                ]}
+              />
+              <Btn small ghost onClick={undo} title="되돌리기">
+                <Undo2 size={14} strokeWidth={1.5} />
+                <span>되돌리기</span>
+              </Btn>
             </div>
           )}
         </div>
@@ -229,18 +257,25 @@ function AnswerArea({ idx, q, className = '', big, onEnter }: { idx: number; q: 
           autoCapitalize="off" autoCorrect="off" autoComplete="off" spellCheck={false}
           lang={foreignAnswer ? w?.lang : 'ko'}
           placeholder={big ? '정답을 입력하세요' : ''}
-          className={`absolute inset-0 w-full h-full bg-transparent outline-none px-3 pr-9 ${big ? 'text-2xl text-center' : 'text-base'}`}
+          className={`absolute inset-0 w-full h-full bg-transparent outline-none px-3 pr-9 text-ink placeholder:text-zinc-300 ${big ? 'text-2xl text-center' : 'text-base'}`}
         />
       )}
       {!revealed && hasContent && (
-        <button className="absolute top-0.5 right-0.5 w-8 h-8 text-sm text-sub z-10 active:text-ink" title="칸 비우기" onClick={() => q.clearCell(idx)}>✕</button>
+        <button
+          className="absolute top-1 right-1 w-7 h-7 rounded-md inline-flex items-center justify-center text-sub hover:text-ink hover:bg-black/[0.05] z-10 transition-colors"
+          title="칸 비우기"
+          aria-label="칸 비우기"
+          onClick={() => q.clearCell(idx)}
+        >
+          <X size={14} strokeWidth={1.5} />
+        </button>
       )}
       {revealed && (
         <div className="absolute inset-0 flex flex-col items-center justify-center px-2 text-center pointer-events-none">
           {typed.trim() && (
             <div className={`text-xs text-sub max-w-full truncate ${res === 'x' ? 'line-through' : ''}`}>{typed}</div>
           )}
-          <div className={`font-semibold leading-tight ${big ? 'text-3xl' : 'text-[15px]'} ${res === 'x' ? 'text-ink' : ''}`}>
+          <div className={`font-semibold leading-tight text-ink ${big ? 'text-3xl' : 'text-[15px]'}`}>
             {g && g.verdict === 'partial'
               ? g.parts.map((p, i) => (
                   <span key={i} className={p.ok ? '' : 'text-bad'}>{i ? ', ' : ''}{p.label}{p.ok ? '' : '(누락)'}</span>
@@ -249,11 +284,19 @@ function AnswerArea({ idx, q, className = '', big, onEnter }: { idx: number; q: 
           </div>
         </div>
       )}
-      {revealed && res === 'x' && <span className="absolute top-0.5 right-1.5 text-bad text-xl font-bold leading-none pointer-events-none">✕</span>}
-      {revealed && res === 'p' && <span className="absolute top-1 right-1.5 text-bad text-sm font-bold leading-none pointer-events-none">△</span>}
+      {revealed && res === 'x' && (
+        <span className="absolute top-1.5 right-1.5 text-bad pointer-events-none">
+          <X size={17} strokeWidth={2} />
+        </span>
+      )}
+      {revealed && res === 'p' && (
+        <span className="absolute top-1.5 right-1.5 text-amber-500 pointer-events-none">
+          <Triangle size={15} strokeWidth={1.75} />
+        </span>
+      )}
       {revealed && g && res !== 'o' && (
         <button
-          className="absolute top-0.5 left-0.5 z-10 h-6 px-2 rounded-md border border-line bg-white text-[11px] active:bg-surface"
+          className="absolute top-1 left-1 z-10 h-6 px-2 rounded-md border border-black/[0.08] bg-white shadow-xs text-[11px] font-medium text-ink hover:bg-zinc-50 transition-colors"
           onClick={(e) => { e.stopPropagation(); q.setRes(idx, 'o') }}
         >
           {big ? '정답으로 인정' : '정답 인정'}
@@ -265,8 +308,12 @@ function AnswerArea({ idx, q, className = '', big, onEnter }: { idx: number; q: 
 
 function IconBtn({ children, on, onClick, label }: { children: React.ReactNode; on?: boolean; onClick: () => void; label: string }) {
   return (
-    <button aria-label={label} title={label} onClick={(e) => { e.stopPropagation(); onClick() }}
-      className={`w-8 h-8 inline-flex items-center justify-center rounded-md text-base ${on ? 'text-ink' : 'text-neutral-300'} active:bg-surface`}>
+    <button
+      aria-label={label}
+      title={label}
+      onClick={(e) => { e.stopPropagation(); onClick() }}
+      className={`w-7 h-7 inline-flex items-center justify-center rounded-md transition-colors ${on ? 'text-ink' : 'text-zinc-300 hover:text-sub'} hover:bg-black/[0.04]`}
+    >
       {children}
     </button>
   )
@@ -280,8 +327,8 @@ function Sheet({ q, wide }: { q: Q; wide: boolean }) {
   const [ref, size] = useSize<HTMLDivElement>()
   const N = s.items.length
   const per = wide ? 2 : 1 // 아이패드 4칸(단어|뜻|단어|뜻), 아이폰 2칸
-  const HDR = 32
-  const avail = Math.max(160, size.h - HDR)
+  const HDR = 34
+  const avail = Math.max(160, size.h - HDR - 16)
   const rows = wide ? clamp(Math.floor(avail / 60), 10, 12) : clamp(Math.floor(avail / 64), 6, 8)
   const rowH = clamp(Math.floor(avail / rows), 40, wide ? 72 : 84)
   const perPage = rows * per
@@ -299,46 +346,60 @@ function Sheet({ q, wide }: { q: Q; wide: boolean }) {
   }
 
   const cols = per * 2
-  const cell = 'border-b border-r border-line'
+  const cell = 'border-b border-r border-black/[0.06]'
   return (
     <>
-      <div ref={ref} className="flex-1 min-h-0 px-3 pt-2">
-        <div className="border-t border-l border-line" style={{ display: 'grid', gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gridTemplateRows: `${HDR}px repeat(${rows}, ${rowH}px)` }}>
-          {/* 헤더 */}
-          {Array.from({ length: cols }, (_, c) => (
-            <div key={`h${c}`} className={`${cell} bg-surface text-xs text-sub flex items-center justify-center`} >
-              {c % 2 === 0 ? '단어' : '뜻'}
-            </div>
-          ))}
-          {Array.from({ length: rows }, (_, r) =>
-            Array.from({ length: per }, (_, c) => {
-              const i = start + r * per + c
-              if (i >= N) return [<div key={`e${r}-${c}a`} className={`${cell} bg-surface/60`} />, <div key={`e${r}-${c}b`} className={`${cell} bg-surface/60`} />]
-              const it = s.items[i]
-              const w = q.words.get(it.wordId)
-              const { prompt } = promptAnswer(it, w, s.mode)
-              const revealed = !!s.rev[i]
-              const promptCell = (
-                <div key={`p${i}`} className={`${cell} relative bg-white flex items-center justify-center px-2 text-center ${it.dir === 'f2k' ? 'font-medium' : ''}`}>
-                  <span className={`leading-tight line-clamp-3 ${prompt.length > 18 ? 'text-sm' : 'text-base'}`}>{prompt}</span>
-                  <div className="absolute top-0 right-0 flex">
-                    {revealed && <IconBtn label="발음" onClick={() => q.say(w)}>🔊</IconBtn>}
-                    <IconBtn label="별표" on={!!w?.starred} onClick={() => w && q.toggleStar(w.id!)}>{w?.starred ? '★' : '☆'}</IconBtn>
+      <div ref={ref} className="flex-1 min-h-0 px-4 py-3">
+        <div className="rounded-2xl border border-black/[0.06] bg-white shadow-sm overflow-hidden">
+          <div style={{ display: 'grid', gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gridTemplateRows: `${HDR}px repeat(${rows}, ${rowH}px)` }}>
+            {/* 헤더 */}
+            {Array.from({ length: cols }, (_, c) => (
+              <div key={`h${c}`} className={`${cell} bg-[#F7F8FA] text-xs font-medium text-sub flex items-center justify-center`}>
+                {c % 2 === 0 ? '단어' : '뜻'}
+              </div>
+            ))}
+            {Array.from({ length: rows }, (_, r) =>
+              Array.from({ length: per }, (_, c) => {
+                const i = start + r * per + c
+                if (i >= N) return [<div key={`e${r}-${c}a`} className={`${cell} bg-[#F7F8FA]/60`} />, <div key={`e${r}-${c}b`} className={`${cell} bg-[#F7F8FA]/60`} />]
+                const it = s.items[i]
+                const w = q.words.get(it.wordId)
+                const { prompt } = promptAnswer(it, w, s.mode)
+                const revealed = !!s.rev[i]
+                const promptCell = (
+                  <div key={`p${i}`} className={`${cell} relative bg-white flex items-center justify-center px-2.5 text-center text-ink ${it.dir === 'f2k' ? 'font-medium' : ''}`}>
+                    <span className={`leading-tight line-clamp-3 ${prompt.length > 18 ? 'text-sm' : 'text-[15px]'}`}>{prompt}</span>
+                    <div className="absolute top-0.5 right-0.5 flex">
+                      {revealed && (
+                        <IconBtn label="발음" onClick={() => q.say(w)}>
+                          <Volume2 size={14} strokeWidth={1.5} className="text-sub" />
+                        </IconBtn>
+                      )}
+                      <IconBtn label="별표" on={!!w?.starred} onClick={() => w && q.toggleStar(w.id!)}>
+                        <Star size={14} strokeWidth={1.5} className={w?.starred ? 'text-amber-500 fill-amber-500' : 'text-zinc-300'} />
+                      </IconBtn>
+                    </div>
                   </div>
-                </div>
-              )
-              const ansCell = (
-                <AnswerArea key={`a${i}`} idx={i} q={q} className={cell} onEnter={() => nextInput(i)} />
-              )
-              return it.dir === 'f2k' ? [promptCell, ansCell] : [ansCell, promptCell]
-            }),
-          )}
+                )
+                const ansCell = (
+                  <AnswerArea key={`a${i}`} idx={i} q={q} className={cell} onEnter={() => nextInput(i)} />
+                )
+                return it.dir === 'f2k' ? [promptCell, ansCell] : [ansCell, promptCell]
+              }),
+            )}
+          </div>
         </div>
       </div>
-      <div className="shrink-0 flex items-center gap-2 px-3 py-2">
-        <Btn small disabled={page === 0} onClick={() => goto(page - 1)}>‹ 이전</Btn>
-        <div className="text-sm text-sub tabular-nums w-14 text-center">{page + 1} / {pages}</div>
-        <Btn small disabled={isLast} onClick={() => goto(page + 1)}>다음 ›</Btn>
+      <div className="shrink-0 flex items-center gap-2 px-4 py-2.5 bg-white border-t border-black/[0.06]">
+        <Btn small disabled={page === 0} onClick={() => goto(page - 1)}>
+          <ChevronLeft size={15} strokeWidth={1.5} />
+          <span>이전</span>
+        </Btn>
+        <div className="text-xs font-medium text-sub tabular-nums w-14 text-center">{page + 1} / {pages}</div>
+        <Btn small disabled={isLast} onClick={() => goto(page + 1)}>
+          <span>다음</span>
+          <ChevronRight size={15} strokeWidth={1.5} />
+        </Btn>
         <div className="ml-auto flex gap-2">
           {!allRev ? (
             <Btn primary onClick={() => q.reveal(idxs)}>정답 보기</Btn>
@@ -390,12 +451,23 @@ function Focus({ q }: { q: Q }) {
   })
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col gap-3 p-4 max-w-3xl w-full mx-auto">
+    <div className="flex-1 min-h-0 flex flex-col gap-4 p-5 sm:p-6 max-w-4xl w-full mx-auto">
       {tts ? (
-        <div className="shrink-0 flex flex-col items-center gap-3 py-2">
-          <div className="flex gap-2">
-            <button className="h-14 px-6 rounded-xl bg-ink text-white text-lg active:bg-neutral-700" onClick={() => q.say(w)}>🔊 발음 듣기</button>
-            <button className="h-14 px-5 rounded-xl border border-line text-lg active:bg-surface" onClick={() => q.say(w, 0.7)}>0.7x 느리게</button>
+        <div className="shrink-0 flex flex-col items-center gap-3.5 py-2">
+          <div className="flex gap-2.5">
+            <button
+              className="h-13 py-3 px-6 rounded-xl bg-ink text-white text-[15px] font-medium shadow-sm hover:bg-zinc-800 active:bg-zinc-700 inline-flex items-center gap-2 transition-all"
+              onClick={() => q.say(w)}
+            >
+              <Volume2 size={18} strokeWidth={1.5} />
+              <span>발음 듣기</span>
+            </button>
+            <button
+              className="h-13 py-3 px-5 rounded-xl bg-white border border-black/[0.06] text-ink text-[15px] font-medium shadow-sm hover:bg-zinc-50 active:bg-zinc-100 inline-flex items-center gap-2 transition-all"
+              onClick={() => q.say(w, 0.7)}
+            >
+              0.7x 느리게
+            </button>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-2">
             <Toggle small on={s.ttsAuto} onChange={(v) => { q.patch({ ttsAuto: v }); saveSettings({ ttsAuto: v }) }} label="발음 자동 재생" />
@@ -403,21 +475,37 @@ function Focus({ q }: { q: Q }) {
               <Seg small value={q.settings.enVoice} onChange={(v) => saveSettings({ enVoice: v })} options={[{ v: 'en-GB', label: 'en-GB' }, { v: 'en-US', label: 'en-US' }]} />
             )}
           </div>
-          {revealed && <div className="text-sub">{w?.korean}</div>}
+          {revealed && <div className="text-sm text-sub">{w?.korean}</div>}
         </div>
       ) : (
-        <div className="shrink-0 text-center py-3">
-          <div className="text-xs text-sub mb-1">{it.dir === 'f2k' ? '단어' : '뜻'}</div>
-          <div className="text-4xl font-semibold leading-tight break-words">{prompt}</div>
+        <div className="shrink-0 text-center py-4">
+          <div className="text-xs font-medium text-sub mb-1.5">{it.dir === 'f2k' ? '단어' : '뜻'}</div>
+          <div className="text-4xl font-semibold tracking-tight text-ink leading-tight break-words">{prompt}</div>
         </div>
       )}
 
-      <AnswerArea idx={i} q={q} big className="flex-1 min-h-[160px] rounded-xl border border-line" onEnter={enter} />
+      <AnswerArea idx={i} q={q} big className="flex-1 min-h-[160px] rounded-2xl border border-black/[0.06] shadow-sm" onEnter={enter} />
 
       <div className="shrink-0 flex flex-wrap items-center gap-2">
-        <Btn disabled={i === 0} onClick={() => q.patch({ pos: i - 1 })}>‹</Btn>
-        <button className={`w-11 h-11 rounded-lg border border-line text-xl ${w?.starred ? 'text-ink' : 'text-neutral-300'}`} onClick={() => w && q.toggleStar(w.id!)}>{w?.starred ? '★' : '☆'}</button>
-        {!tts && <button className="w-11 h-11 rounded-lg border border-line text-lg" onClick={() => q.say(w)}>🔊</button>}
+        <Btn disabled={i === 0} onClick={() => q.patch({ pos: i - 1 })} aria-label="이전">
+          <ChevronLeft size={18} strokeWidth={1.5} />
+        </Btn>
+        <button
+          className="w-11 h-11 rounded-xl border border-black/[0.06] bg-white shadow-sm inline-flex items-center justify-center hover:bg-zinc-50 transition-colors"
+          onClick={() => w && q.toggleStar(w.id!)}
+          aria-label="별표"
+        >
+          <Star size={18} strokeWidth={1.5} className={w?.starred ? 'text-amber-500 fill-amber-500' : 'text-zinc-300'} />
+        </button>
+        {!tts && (
+          <button
+            className="w-11 h-11 rounded-xl border border-black/[0.06] bg-white shadow-sm inline-flex items-center justify-center text-sub hover:text-ink hover:bg-zinc-50 transition-colors"
+            onClick={() => q.say(w)}
+            aria-label="발음"
+          >
+            <Volume2 size={18} strokeWidth={1.5} />
+          </button>
+        )}
         <div className="ml-auto flex items-center gap-2">
           {!revealed ? (
             <Btn primary onClick={() => q.reveal([i])}>정답 보기</Btn>
@@ -426,9 +514,18 @@ function Focus({ q }: { q: Q }) {
               {s.typed[i]?.trim() ? (
                 res !== 'o' && <Btn onClick={() => q.setRes(i, 'o')}>정답으로 인정</Btn>
               ) : (
-                <Seg value={res === 'x' ? 'x' : 'o'} onChange={(v) => q.setRes(i, v)} options={[{ v: 'o', label: '정답' }, { v: 'x', label: '오답 ✕' }]} />
+                <Seg
+                  value={res === 'x' ? 'x' : 'o'}
+                  onChange={(v) => q.setRes(i, v)}
+                  options={[
+                    { v: 'o', label: <span className="inline-flex items-center gap-1"><Check size={14} strokeWidth={1.75} />정답</span> },
+                    { v: 'x', label: <span className="inline-flex items-center gap-1 text-bad"><X size={14} strokeWidth={1.75} />오답</span> },
+                  ]}
+                />
               )}
-              <Btn primary onClick={next}>{last ? '결과 보기' : '다음 ›'}</Btn>
+              <Btn primary onClick={next}>
+                {last ? '결과 보기' : <><span>다음</span><ChevronRight size={16} strokeWidth={1.5} /></>}
+              </Btn>
             </>
           )}
         </div>

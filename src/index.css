@@ -5,15 +5,25 @@
 html, body, #root { height: 100%; }
 body {
   margin: 0;
-  background: #fff;
-  color: #0a0a0a;
+  background: #F7F8FA;
+  color: #18181B;
   -webkit-tap-highlight-color: transparent;
   -webkit-text-size-adjust: 100%;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   overscroll-behavior: none;
-  font-family: -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Pretendard', 'Noto Sans KR', system-ui, sans-serif;
+  font-family: 'Inter', 'Pretendard Variable', 'Pretendard', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', system-ui, sans-serif;
+  letter-spacing: -0.011em;
 }
 button { font: inherit; color: inherit; cursor: pointer; }
 input, textarea, select { font: inherit; color: inherit; }
+button:focus, input:focus, textarea:focus, select:focus, [tabindex]:focus {
+  outline: none;
+}
+button:focus-visible, [tabindex]:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px #F7F8FA, 0 0 0 4px rgba(24, 24, 27, 0.22);
+}
 .safe-t { padding-top: env(safe-area-inset-top); }
 .safe-b { padding-bottom: env(safe-area-inset-bottom); }
 .noselect { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }

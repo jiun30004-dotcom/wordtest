@@ -1,14 +1,15 @@
 import { useRef, useState } from 'react'
+import { Download, FolderPlus, Trash2, Upload } from 'lucide-react'
 import { db, exportAll, importAll, saveSettings, useSettings } from '../db'
 import { seedSamples } from '../seed'
 import { Btn, Header, Seg } from '../components/ui'
 import type { Route } from '../App'
 
 const Row = ({ title, desc, children }: { title: string; desc?: string; children: React.ReactNode }) => (
-  <div className="py-4 border-b border-line">
-    <div className="font-medium">{title}</div>
-    {desc && <div className="text-xs text-sub mt-0.5 mb-2 leading-relaxed">{desc}</div>}
-    <div className="mt-2">{children}</div>
+  <div className="py-5">
+    <div className="font-medium text-[15px] text-ink">{title}</div>
+    {desc && <div className="text-xs text-sub mt-1 mb-3 leading-relaxed">{desc}</div>}
+    <div className="mt-2.5">{children}</div>
   </div>
 )
 
@@ -40,34 +41,60 @@ export default function Settings({ go }: { go: (r: Route) => void }) {
   return (
     <>
       <Header title="설정" onBack={() => go({ n: 'home' })} />
-      <div className="max-w-2xl mx-auto px-4 pb-10">
-        <Row title="채점 모드" desc="엄격: 복수 뜻 중 일부만 써도 오답 재시험에 포함 (기본). 관대: 부분 정답도 정답 처리. 다음 시험부터 적용됩니다.">
-          <Seg value={st.gradeMode} onChange={(v) => saveSettings({ gradeMode: v })} options={[{ v: 'strict', label: '엄격 (기본)' }, { v: 'lenient', label: '관대' }]} />
-        </Row>
-        <Row title="영어 발음" desc="TTS 받아쓰기·🔊 에 사용 (스페인어는 es-ES 고정)">
-          <Seg value={st.enVoice} onChange={(v) => saveSettings({ enVoice: v })} options={[{ v: 'en-GB', label: 'en-GB 영국' }, { v: 'en-US', label: 'en-US 미국' }]} />
-        </Row>
-        <Row title="손가락 필기" desc="자동: 아이패드는 애플펜슬만 필기(손가락은 UI 조작·팜 리젝션), 아이폰은 손가락 필기.">
-          <Seg value={st.fingerWrite} onChange={(v) => saveSettings({ fingerWrite: v })} options={[{ v: 'auto', label: '자동' }, { v: 'on', label: '항상 허용' }, { v: 'off', label: '펜만' }]} />
-        </Row>
-        <Row title="데이터 백업 / 복원" desc="폴더·세트·단어·별표·오답 기록·설정 전체를 JSON 으로 저장합니다.">
-          <div className="flex flex-wrap gap-2">
-            <Btn onClick={doExport}>JSON 백업 내보내기</Btn>
-            <Btn onClick={() => file.current?.click()}>백업에서 복원</Btn>
-            <input ref={file} type="file" accept="application/json,.json" hidden onChange={(e) => { doImport(e.target.files?.[0]); e.target.value = '' }} />
+      <div className="max-w-4xl mx-auto px-5 sm:px-6 py-6 sm:py-8 space-y-6">
+        <div className="rounded-2xl border border-black/[0.06] bg-white shadow-sm px-5 sm:px-6 divide-y divide-black/[0.05]">
+          <Row title="채점 모드" desc="엄격: 복수 뜻 중 일부만 써도 오답 재시험에 포함 (기본). 관대: 부분 정답도 정답 처리. 다음 시험부터 적용됩니다.">
+            <Seg value={st.gradeMode} onChange={(v) => saveSettings({ gradeMode: v })} options={[{ v: 'strict', label: '엄격 (기본)' }, { v: 'lenient', label: '관대' }]} />
+          </Row>
+          <Row title="영어 발음" desc="TTS 받아쓰기·발음 듣기에 사용 (스페인어는 es-ES 고정)">
+            <Seg value={st.enVoice} onChange={(v) => saveSettings({ enVoice: v })} options={[{ v: 'en-GB', label: 'en-GB 영국' }, { v: 'en-US', label: 'en-US 미국' }]} />
+          </Row>
+          <Row title="손가락 필기" desc="자동: 아이패드는 애플펜슬만 필기(손가락은 UI 조작·팜 리젝션), 아이폰은 손가락 필기.">
+            <Seg value={st.fingerWrite} onChange={(v) => saveSettings({ fingerWrite: v })} options={[{ v: 'auto', label: '자동' }, { v: 'on', label: '항상 허용' }, { v: 'off', label: '펜만' }]} />
+          </Row>
+        </div>
+
+        <div className="rounded-2xl border border-black/[0.06] bg-white shadow-sm px-5 sm:px-6 divide-y divide-black/[0.05]">
+          <Row title="데이터 백업 / 복원" desc="폴더·세트·단어·별표·오답 기록·설정 전체를 JSON 으로 저장합니다.">
+            <div className="flex flex-wrap gap-2">
+              <Btn small onClick={doExport}>
+                <Download size={15} strokeWidth={1.5} />
+                <span>JSON 백업 내보내기</span>
+              </Btn>
+              <Btn small onClick={() => file.current?.click()}>
+                <Upload size={15} strokeWidth={1.5} />
+                <span>백업에서 복원</span>
+              </Btn>
+              <input ref={file} type="file" accept="application/json,.json" hidden onChange={(e) => { doImport(e.target.files?.[0]); e.target.value = '' }} />
+            </div>
+          </Row>
+          <Row title="샘플 데이터">
+            <Btn small onClick={async () => { await seedSamples(); setMsg('샘플 폴더를 추가했습니다.') }}>
+              <FolderPlus size={15} strokeWidth={1.5} />
+              <span>샘플 폴더 다시 추가</span>
+            </Btn>
+          </Row>
+          <Row title="초기화" desc="모든 데이터를 삭제합니다. 되돌릴 수 없습니다.">
+            <Btn
+              small
+              danger
+              onClick={async () => {
+                if (!confirm('정말 모든 데이터를 삭제할까요?')) return
+                await Promise.all([db.folders.clear(), db.sets.clear(), db.words.clear(), db.kv.delete('activeQuiz')])
+                setMsg('삭제했습니다.')
+              }}
+            >
+              <Trash2 size={15} strokeWidth={1.5} />
+              <span>전체 삭제</span>
+            </Btn>
+          </Row>
+        </div>
+
+        {msg && (
+          <div className="text-sm font-medium text-ink rounded-xl bg-white border border-black/[0.06] shadow-sm px-4 py-3">
+            {msg}
           </div>
-        </Row>
-        <Row title="샘플 데이터">
-          <Btn onClick={async () => { await seedSamples(); setMsg('샘플 폴더를 추가했습니다.') }}>샘플 폴더 다시 추가</Btn>
-        </Row>
-        <Row title="초기화" desc="모든 데이터를 삭제합니다. 되돌릴 수 없습니다.">
-          <Btn onClick={async () => {
-            if (!confirm('정말 모든 데이터를 삭제할까요?')) return
-            await Promise.all([db.folders.clear(), db.sets.clear(), db.words.clear(), db.kv.delete('activeQuiz')])
-            setMsg('삭제했습니다.')
-          }}>전체 삭제</Btn>
-        </Row>
-        {msg && <div className="mt-4 text-sm rounded-lg bg-surface px-3 py-2">{msg}</div>}
+        )}
       </div>
     </>
   )

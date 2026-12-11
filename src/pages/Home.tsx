@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
+import { ChevronRight, FolderPlus, Play, Settings, Star, Upload } from 'lucide-react'
 import { db } from '../db'
 import type { Lang } from '../types'
 import { Btn, Field, Header, Modal, Seg, inputCls } from '../components/ui'
@@ -26,48 +27,92 @@ export default function Home({ go }: { go: (r: Route) => void }) {
 
   return (
     <>
-      <Header title="단어 암기 테스트" right={<button className="w-9 h-9 text-xl" onClick={() => go({ n: 'settings' })} title="설정">⚙︎</button>} />
-      <div className="max-w-4xl mx-auto px-4 py-4">
+      <Header
+        title="단어 암기 테스트"
+        right={
+          <button
+            className="w-9 h-9 rounded-lg inline-flex items-center justify-center text-sub hover:text-ink hover:bg-black/[0.05] transition-colors"
+            onClick={() => go({ n: 'settings' })}
+            title="설정"
+            aria-label="설정"
+          >
+            <Settings size={19} strokeWidth={1.5} />
+          </button>
+        }
+      />
+      <div className="max-w-4xl mx-auto px-5 sm:px-6 py-6 sm:py-8 space-y-6">
         {active && !active.finished && (
-          <div className="flex items-center gap-3 rounded-xl border border-ink p-3 mb-4">
-            <div className="min-w-0">
-              <div className="text-sm font-medium truncate">풀던 시험이 있어요 · {active.title}</div>
-              <div className="text-xs text-sub">{Object.keys(active.rev).length}/{active.items.length} 확인함</div>
+          <div className="flex items-center gap-3.5 rounded-2xl bg-white border border-black/[0.06] shadow-sm p-4 sm:p-5">
+            <div className="w-10 h-10 rounded-xl bg-[#F1F3F5] flex items-center justify-center text-ink shrink-0">
+              <Play size={17} strokeWidth={1.5} />
             </div>
-            <div className="ml-auto flex gap-2">
-              <Btn small onClick={() => clearSession()}>삭제</Btn>
+            <div className="min-w-0">
+              <div className="text-sm font-semibold text-ink truncate">풀던 시험이 있어요 · {active.title}</div>
+              <div className="text-xs text-sub mt-0.5 tabular-nums">{Object.keys(active.rev).length} / {active.items.length} 확인함</div>
+            </div>
+            <div className="ml-auto flex items-center gap-1.5 shrink-0">
+              <Btn small ghost onClick={() => clearSession()}>삭제</Btn>
               <Btn small primary onClick={() => { localStorage.setItem('inQuiz', '1'); go({ n: 'quiz' }) }}>이어서</Btn>
             </div>
           </div>
         )}
 
-        <div className="flex flex-wrap items-center gap-2 mb-4">
-          <Seg value={tab} onChange={setTab} options={[{ v: 'all', label: '전체' }, { v: 'es', label: '스페인어(ES)' }, { v: 'en', label: '영어(EN)' }]} />
-          <div className="ml-auto flex gap-2">
-            <Btn onClick={() => setCreating(true)}>+ 폴더 만들기</Btn>
-            <Btn onClick={() => setCsv(true)}>+ CSV 업로드</Btn>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Seg
+            value={tab}
+            onChange={setTab}
+            options={[
+              { v: 'all', label: '전체' },
+              { v: 'es', label: '스페인어(ES)' },
+              { v: 'en', label: '영어(EN)' },
+            ]}
+          />
+          <div className="flex items-center gap-2">
+            <Btn small onClick={() => setCreating(true)}>
+              <FolderPlus size={15} strokeWidth={1.5} />
+              <span>폴더 만들기</span>
+            </Btn>
+            <Btn small onClick={() => setCsv(true)}>
+              <Upload size={15} strokeWidth={1.5} />
+              <span>CSV 업로드</span>
+            </Btn>
           </div>
         </div>
 
-        {shown.length === 0 && <div className="text-center text-sub py-16 border border-dashed border-line rounded-xl">폴더가 없습니다. 폴더를 만들거나 CSV를 업로드하세요.</div>}
-        <div className="grid gap-3 sm:grid-cols-2">
-          {shown.map((f) => {
-            const st = stat(f.id!)
-            return (
-              <button key={f.id} onClick={() => go({ n: 'folder', id: f.id! })} className="text-left rounded-xl border border-line bg-surface p-4 active:bg-neutral-200">
-                <div className="flex items-center gap-2">
-                  <span className="text-[10px] px-1.5 py-0.5 rounded border border-ink font-medium">{f.lang.toUpperCase()}</span>
-                  <span className="font-semibold truncate">{f.name}</span>
-                </div>
-                <div className="mt-3 flex gap-4 text-sm text-sub">
-                  <span>세트 <b className="text-ink">{st.sets}</b></span>
-                  <span>단어 <b className="text-ink">{st.words}</b></span>
-                  <span>★ <b className="text-ink">{st.stars}</b></span>
-                </div>
-              </button>
-            )
-          })}
-        </div>
+        {shown.length === 0 ? (
+          <div className="text-center text-sm text-sub py-20 px-6 bg-white/70 border border-dashed border-black/[0.1] rounded-2xl">
+            폴더가 없습니다. 폴더를 만들거나 CSV를 업로드하세요.
+          </div>
+        ) : (
+          <div className="grid gap-4 sm:grid-cols-2">
+            {shown.map((f) => {
+              const st = stat(f.id!)
+              return (
+                <button
+                  key={f.id}
+                  onClick={() => go({ n: 'folder', id: f.id! })}
+                  className="group text-left rounded-2xl border border-black/[0.06] bg-white shadow-sm p-5 transition-all duration-150 hover:bg-zinc-50/70 hover:border-black/[0.1] hover:shadow active:scale-[0.995]"
+                >
+                  <div className="flex items-center gap-2.5">
+                    <span className="text-[11px] font-semibold tracking-wider px-2 py-0.5 rounded-md bg-[#F1F3F5] text-sub shrink-0">
+                      {f.lang.toUpperCase()}
+                    </span>
+                    <span className="font-semibold text-[16px] tracking-tight text-ink truncate">{f.name}</span>
+                    <ChevronRight size={16} strokeWidth={1.5} className="ml-auto text-zinc-300 group-hover:text-sub transition-colors shrink-0" />
+                  </div>
+                  <div className="mt-4 pt-3.5 border-t border-black/[0.04] flex items-center gap-5 text-[13px] text-sub tabular-nums">
+                    <span>세트 <b className="font-semibold text-ink ml-0.5">{st.sets}</b></span>
+                    <span>단어 <b className="font-semibold text-ink ml-0.5">{st.words}</b></span>
+                    <span className="inline-flex items-center gap-1">
+                      <Star size={13} strokeWidth={1.5} className={st.stars > 0 ? 'text-amber-500 fill-amber-500' : 'text-zinc-300'} />
+                      <b className="font-semibold text-ink">{st.stars}</b>
+                    </span>
+                  </div>
+                </button>
+              )
+            })}
+          </div>
+        )}
       </div>
 
       {creating && <NewFolder defaultLang={tab === 'all' ? 'es' : tab} onClose={() => setCreating(false)} onDone={(id) => { setCreating(false); go({ n: 'folder', id }) }} />}
@@ -85,8 +130,12 @@ function NewFolder({ defaultLang, onClose, onDone }: { defaultLang: Lang; onClos
   }
   return (
     <Modal title="폴더 만들기" onClose={onClose}>
-      <Field label="폴더 이름 (교재·주제)"><input autoFocus className={inputCls} value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && save()} /></Field>
-      <div className="mb-4"><Seg value={lang} onChange={setLang} options={[{ v: 'es', label: '스페인어(ES)' }, { v: 'en', label: '영어(EN)' }]} /></div>
+      <Field label="폴더 이름 (교재·주제)">
+        <input autoFocus className={inputCls} value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && save()} />
+      </Field>
+      <div className="mb-5">
+        <Seg value={lang} onChange={setLang} options={[{ v: 'es', label: '스페인어(ES)' }, { v: 'en', label: '영어(EN)' }]} />
+      </div>
       <Btn primary className="w-full" onClick={save}>만들기</Btn>
     </Modal>
   )

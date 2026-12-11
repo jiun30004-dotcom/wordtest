@@ -17,8 +17,8 @@ const ERASER_W = 22
 function drawStroke(ctx: CanvasRenderingContext2D, s: Stroke, w: number, h: number) {
   const pts = s.p
   ctx.globalCompositeOperation = s.t === 'e' ? 'destination-out' : 'source-over'
-  ctx.strokeStyle = '#0a0a0a'
-  ctx.fillStyle = '#0a0a0a'
+  ctx.strokeStyle = '#18181B'
+  ctx.fillStyle = '#18181B'
   ctx.lineWidth = s.w
   ctx.lineCap = 'round'
   ctx.lineJoin = 'round'

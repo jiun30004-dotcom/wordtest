@@ -1,38 +1,51 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { ChevronLeft, X } from 'lucide-react'
 
-export function Btn({ children, onClick, primary, disabled, small, className = '', title }: {
-  children: ReactNode; onClick?: () => void; primary?: boolean; disabled?: boolean; small?: boolean; className?: string; title?: string
+export function Btn({ children, onClick, primary, ghost, danger, disabled, small, className = '', title }: {
+  children: ReactNode; onClick?: () => void; primary?: boolean; ghost?: boolean; danger?: boolean; disabled?: boolean; small?: boolean; className?: string; title?: string
 }) {
+  const variant = primary
+    ? 'bg-ink border-ink text-white shadow-sm hover:bg-zinc-800 active:bg-zinc-700'
+    : ghost
+      ? danger
+        ? 'bg-transparent border-transparent text-sub hover:text-bad hover:bg-red-50/80 active:bg-red-100/70'
+        : 'bg-transparent border-transparent text-sub hover:text-ink hover:bg-black/[0.04] active:bg-black/[0.07]'
+      : danger
+        ? 'bg-white border-black/[0.06] text-bad shadow-sm hover:bg-red-50/70 hover:border-red-200/80 active:bg-red-100/60'
+        : 'bg-white border-black/[0.06] text-ink shadow-sm hover:bg-zinc-50 hover:border-black/[0.1] active:bg-zinc-100'
   return (
     <button
       title={title}
       disabled={disabled}
       onClick={onClick}
-      className={`rounded-lg border ${small ? 'px-3 h-9 text-sm' : 'px-4 h-11'} whitespace-nowrap transition-colors disabled:opacity-40 ${
-        primary ? 'bg-ink border-ink text-white active:bg-neutral-700' : 'bg-white border-line active:bg-surface'
-      } ${className}`}
+      className={`inline-flex items-center justify-center gap-1.5 border font-medium whitespace-nowrap transition-all duration-150 disabled:opacity-40 disabled:pointer-events-none ${
+        small ? 'px-3 h-9 text-sm rounded-lg' : 'px-4 h-11 text-[15px] rounded-xl'
+      } ${variant} ${className}`}
     >
       {children}
     </button>
   )
 }
 
-export function Seg<T extends string>({ value, options, onChange, small, disabled }: {
-  value: T; options: { v: T; label: string }[]; onChange: (v: T) => void; small?: boolean; disabled?: boolean
+export function Seg<T extends string>({ value, options, onChange, small, disabled, className = '' }: {
+  value: T; options: { v: T; label: ReactNode }[]; onChange: (v: T) => void; small?: boolean; disabled?: boolean; className?: string
 }) {
   return (
-    <div className={`inline-flex rounded-lg border border-line overflow-hidden ${disabled ? 'opacity-40 pointer-events-none' : ''}`}>
-      {options.map((o, i) => (
-        <button
-          key={o.v}
-          onClick={() => onChange(o.v)}
-          className={`${small ? 'px-3 h-8 text-sm' : 'px-4 h-10'} ${i ? 'border-l border-line' : ''} ${
-            value === o.v ? 'bg-ink text-white' : 'bg-white active:bg-surface'
-          }`}
-        >
-          {o.label}
-        </button>
-      ))}
+    <div className={`inline-flex items-center bg-[#F1F3F5] border border-black/[0.03] ${small ? 'p-0.5 rounded-lg' : 'p-1 rounded-xl'} ${disabled ? 'opacity-40 pointer-events-none' : ''} ${className}`}>
+      {options.map((o) => {
+        const active = value === o.v
+        return (
+          <button
+            key={o.v}
+            onClick={() => onChange(o.v)}
+            className={`inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-all duration-150 ${
+              small ? 'px-2.5 h-7 text-xs rounded-md' : 'px-3.5 h-8 text-sm rounded-lg'
+            } ${active ? 'bg-white text-ink font-medium shadow-xs' : 'text-sub hover:text-ink'}`}
+          >
+            {o.label}
+          </button>
+        )
+      })}
     </div>
   )
 }
@@ -41,9 +54,15 @@ export function Toggle({ on, onChange, label, small }: { on: boolean; onChange: 
   return (
     <button
       onClick={() => onChange(!on)}
-      className={`inline-flex items-center gap-2 rounded-lg border border-line ${small ? 'px-3 h-8 text-sm' : 'px-3 h-10'} ${on ? 'bg-ink text-white border-ink' : 'bg-white'}`}
+      className={`inline-flex items-center gap-2 border font-medium whitespace-nowrap transition-all duration-150 ${
+        small ? 'px-3 h-8 text-xs rounded-lg' : 'px-3.5 h-10 text-sm rounded-xl'
+      } ${
+        on
+          ? 'bg-ink text-white border-ink shadow-xs hover:bg-zinc-800'
+          : 'bg-white text-sub border-black/[0.06] shadow-sm hover:text-ink hover:bg-zinc-50'
+      }`}
     >
-      <span className={`w-2 h-2 rounded-full ${on ? 'bg-white' : 'bg-neutral-300'}`} />
+      <span className={`w-1.5 h-1.5 rounded-full transition-colors ${on ? 'bg-white' : 'bg-zinc-300'}`} />
       {label}
     </button>
   )
@@ -51,11 +70,17 @@ export function Toggle({ on, onChange, label, small }: { on: boolean; onChange: 
 
 export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/30" onClick={onClose}>
-      <div className="bg-white w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl border border-line p-5 max-h-[90dvh] overflow-auto safe-b" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center mb-4">
-          <h2 className="font-semibold text-lg">{title}</h2>
-          <button className="ml-auto w-9 h-9 text-xl text-sub" onClick={onClose}>✕</button>
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/25 backdrop-blur-[2px]" onClick={onClose}>
+      <div className="bg-white w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl border border-black/[0.06] shadow-xl p-6 max-h-[90dvh] overflow-auto safe-b" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center mb-5">
+          <h2 className="font-semibold text-lg tracking-tight text-ink">{title}</h2>
+          <button
+            className="ml-auto w-8 h-8 rounded-lg inline-flex items-center justify-center text-sub hover:text-ink hover:bg-black/[0.05] transition-colors"
+            onClick={onClose}
+            aria-label="닫기"
+          >
+            <X size={18} strokeWidth={1.5} />
+          </button>
         </div>
         {children}
       </div>
@@ -65,24 +90,32 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
 
 export function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <label className="block mb-3">
-      <div className="text-xs text-sub mb-1">{label}</div>
+    <label className="block mb-4">
+      <div className="text-xs font-medium text-sub mb-1.5">{label}</div>
       {children}
     </label>
   )
 }
-export const inputCls = 'w-full h-11 rounded-lg border border-line px-3 bg-white outline-none focus:border-ink'
+export const inputCls = 'w-full h-11 rounded-xl border border-black/[0.08] px-3.5 bg-white text-ink placeholder:text-zinc-400 transition-all focus:border-ink/40 focus:ring-2 focus:ring-ink/10'
 
-export function Header({ title, onBack, right, sub }: { title: string; onBack?: () => void; right?: ReactNode; sub?: string }) {
+export function Header({ title, onBack, right, sub }: { title: string; onBack?: () => void; right?: ReactNode; sub?: ReactNode }) {
   return (
-    <div className="sticky top-0 z-10 bg-white border-b border-line safe-t">
-      <div className="max-w-4xl mx-auto flex items-center gap-2 px-4 h-14">
-        {onBack && <button className="w-9 h-9 -ml-2 text-2xl leading-none" onClick={onBack}>‹</button>}
+    <div className="sticky top-0 z-20 bg-[#F7F8FA]/80 backdrop-blur-md border-b border-black/[0.05] safe-t">
+      <div className="max-w-4xl mx-auto flex items-center gap-2.5 px-5 sm:px-6 h-14 sm:h-16">
+        {onBack && (
+          <button
+            className="w-9 h-9 -ml-2 rounded-lg inline-flex items-center justify-center text-sub hover:text-ink hover:bg-black/[0.05] transition-colors shrink-0"
+            onClick={onBack}
+            aria-label="뒤로"
+          >
+            <ChevronLeft size={20} strokeWidth={1.5} />
+          </button>
+        )}
         <div className="min-w-0">
-          <div className="font-semibold truncate">{title}</div>
-          {sub && <div className="text-xs text-sub truncate">{sub}</div>}
+          <div className="font-semibold text-[16px] tracking-tight text-ink truncate">{title}</div>
+          {sub && <div className="text-xs text-sub truncate mt-0.5 flex items-center gap-1.5">{sub}</div>}
         </div>
-        <div className="ml-auto flex items-center gap-2">{right}</div>
+        <div className="ml-auto flex items-center gap-1 shrink-0">{right}</div>
       </div>
     </div>
   )
