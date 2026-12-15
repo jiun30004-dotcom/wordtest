@@ -13,6 +13,8 @@ import type { Folder, ID, Outbox, SyncTable, WSet, Word } from '../types'
 
 // 로그인 링크 실패(만료 등)는 주소 # 뒤에 붙어 온다. Supabase 가 주소를 읽기 전에 먼저 챙겨 둔다
 const linkError = typeof location !== 'undefined' ? linkErrorFromHash(location.hash) : null
+// 새로고침할 때마다 같은 안내가 다시 뜨지 않도록 주소에서 오류 표시를 지운다
+if (linkError) history.replaceState(null, '', location.href.split('#')[0])
 
 const URL = import.meta.env.VITE_SUPABASE_URL as string | undefined
 const KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined

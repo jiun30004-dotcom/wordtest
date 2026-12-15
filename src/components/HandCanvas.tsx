@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef } from 'react'
-import { getStroke } from 'perfect-freehand'
 import type { Stroke } from '../types'
 import { useSize } from './ui'
 
@@ -17,24 +16,31 @@ interface Props {
 }
 
 export const PEN_SIZES = { s: 2.4, m: 3.4, l: 4.8 } as const
-const ERASER_W = 22
+/** 지우개: 이 반경(px) 안에 닿은 획은 통째로 지운다 */
+const ERASER_R = 22
 const INK = '#18181B'
 
-/** perfect-freehand 윤곽선(점 목록)을 매끄러운 도형으로 채운다 */
-function fillOutline(ctx: CanvasRenderingContext2D, pts: number[][]) {
-  if (pts.length < 2) return
-  ctx.beginPath()
-  ctx.moveTo(pts[0][0], pts[0][1])
-  for (let i = 1; i < pts.length; i++) {
-    const [x0, y0] = pts[i]
-    const [x1, y1] = pts[(i + 1) % pts.length]
-    ctx.quadraticCurveTo(x0, y0, (x0 + x1) / 2, (y0 + y1) / 2)
+/** 입력점을 가볍게 이동평균해 센서 잡음을 없앤다 (저장된 원본은 그대로, 그릴 때만 적용) */
+function smoothInput(pts: number[][], pressure: boolean): number[][] {
+  const n = pts.length
+  if (n < 4) return pts
+  let cur = pts
+  for (let pass = 0; pass < 2; pass++) {
+    cur = cur.map((p, i) => {
+      if (i === 0 || i === n - 1) return p
+      const a = cur[i - 1], b = cur[i + 1]
+      return [(a[0] + 2 * p[0] + b[0]) / 4, (a[1] + 2 * p[1] + b[1]) / 4, p[2]]
+    })
   }
-  ctx.closePath()
-  ctx.fill()
+  if (!pressure) return cur
+  return cur.map((p, i) => {
+    let sum = 0, c = 0
+    for (let j = Math.max(0, i - 3); j <= Math.min(n - 1, i + 3); j++) { sum += pts[j][2]; c++ }
+    return [p[0], p[1], sum / c]
+  })
 }
 
-function drawStroke(ctx: CanvasRenderingContext2D, s: Stroke, w: number, h: number, done = true, zoom = 1) {
+function drawStroke(ctx: CanvasRenderingContext2D, s: Stroke, w: number, h: number, _done = true, zoom = 1) {
   const pts = s.p
   if (s.t === 'e') {
     ctx.globalCompositeOperation = 'destination-out'
@@ -50,19 +56,42 @@ function drawStroke(ctx: CanvasRenderingContext2D, s: Stroke, w: number, h: numb
     return
   }
   ctx.fillStyle = INK
-  const input: number[][] = []
+  let input: number[][] = []
   for (let i = 0, k = 0; i < pts.length; i += 2, k++) input.push([pts[i] * w, pts[i + 1] * h, s.pr?.[k] ?? 0.5])
-  const outline = getStroke(input, {
-    size: s.w * zoom * 1.35,
-    thinning: s.pr ? 0.4 : 0.3, // 필압이 있으면(애플펜슬) 굵기 변화를 조금 더 줌
-    smoothing: 0.75,
-    streamline: 0.55, // 손떨림·센서 잡음을 더 눌러 선을 곱게
-    simulatePressure: !s.pr, // 손가락은 속도로 굵기를 흉내
-    last: done,
-    start: { taper: 0, cap: true },
-    end: { taper: 0, cap: true },
-  })
-  fillOutline(ctx, outline)
+  input = smoothInput(input, !!s.pr)
+  // 굵기(지름): 필압이 있으면 0.3~1배 범위에서 변하고, 없으면(손가락·마우스) 일정
+  const base = s.w * zoom * 1.35
+  const dia = (pr: number) => (s.pr ? base * (0.5 - 0.4 * (0.5 - pr)) : base * 0.6)
+  stamp(ctx, input, dia)
+}
+
+/**
+ * 부드러운 곡선(Catmull-Rom)을 따라 둥근 점을 촘촘히 찍어 한 획을 채운다.
+ * 외곽선 다각형을 만드는 방식과 달리 굵은 펜에서도 가장자리가 울퉁불퉁해지지 않는다.
+ */
+function stamp(ctx: CanvasRenderingContext2D, pts: number[][], dia: (pr: number) => number) {
+  const n = pts.length
+  if (!n) return
+  ctx.beginPath()
+  const dot = (x: number, y: number, r: number) => { ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, Math.PI * 2) }
+  if (n === 1) {
+    dot(pts[0][0], pts[0][1], dia(pts[0][2]) / 2)
+  } else {
+    for (let i = 0; i < n - 1; i++) {
+      const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(n - 1, i + 2)]
+      const r1 = dia(p1[2]) / 2, r2 = dia(p2[2]) / 2
+      const steps = Math.max(1, Math.ceil(Math.hypot(p2[0] - p1[0], p2[1] - p1[1]) / Math.max(0.5, Math.min(r1, r2) * 0.3)))
+      for (let k = 0; k < steps; k++) {
+        const t = k / steps, t2 = t * t, t3 = t2 * t
+        const x = 0.5 * (2 * p1[0] + (-p0[0] + p2[0]) * t + (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2 + (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3)
+        const y = 0.5 * (2 * p1[1] + (-p0[1] + p2[1]) * t + (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2 + (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3)
+        dot(x, y, r1 + (r2 - r1) * t)
+      }
+    }
+    const last = pts[n - 1]
+    dot(last[0], last[1], dia(last[2]) / 2)
+  }
+  ctx.fill()
 }
 
 export default function HandCanvas({ strokes, onChange, tool, size = PEN_SIZES.m, locked, accept, zoom = 1 }: Props) {
@@ -70,6 +99,8 @@ export default function HandCanvas({ strokes, onChange, tool, size = PEN_SIZES.m
   const base = useRef<HTMLCanvasElement>(null) // 다 쓴 획
   const live = useRef<HTMLCanvasElement>(null) // 지금 쓰는 획만 (매 프레임 이것만 다시 그림)
   const cur = useRef<Stroke | null>(null)
+  const erasing = useRef(false)
+  const gone = useRef(new Set<number>()) // 지우는 중에 닿은 획의 번호 (손을 떼면 실제로 삭제)
   const activeId = useRef<number | null>(null)
   const raf = useRef(0)
 
@@ -86,11 +117,10 @@ export default function HandCanvas({ strokes, onChange, tool, size = PEN_SIZES.m
     return ctx
   }
 
-  const drawBase = useCallback((extra?: Stroke) => {
+  const drawBase = useCallback(() => {
     const ctx = prep(base.current)
     if (!ctx) return
-    for (const s of strokes) drawStroke(ctx, s, box.w, box.h, true, zoom)
-    if (extra) drawStroke(ctx, extra, box.w, box.h, true, zoom) // 지우개는 아래층에서 바로 지운다
+    strokes.forEach((s, i) => { if (!gone.current.has(i)) drawStroke(ctx, s, box.w, box.h, true, zoom) })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [strokes, box.w, box.h, zoom])
 
@@ -98,9 +128,9 @@ export default function HandCanvas({ strokes, onChange, tool, size = PEN_SIZES.m
 
   const drawLive = () => {
     raf.current = 0
+    if (erasing.current) { drawBase(); return }
     const s = cur.current
     if (!s) return
-    if (s.t === 'e') { drawBase(s); return }
     const ctx = prep(live.current)
     if (ctx) drawStroke(ctx, s, box.w, box.h, false, zoom)
   }
@@ -109,6 +139,26 @@ export default function HandCanvas({ strokes, onChange, tool, size = PEN_SIZES.m
   const pt = (e: PointerEvent, r: DOMRect) =>
     [Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), Math.min(1, Math.max(0, (e.clientY - r.top) / r.height))]
 
+  /** (x, y) 근처를 지나는 획을 지울 목록에 넣는다. 변화가 있으면 true */
+  const eraseAt = (x: number, y: number) => {
+    const px = x * box.w, py = y * box.h
+    let changed = false
+    strokes.forEach((s, i) => {
+      if (s.t !== 'p' || gone.current.has(i)) return
+      const r = ERASER_R + (s.w * zoom) / 2
+      const p = s.p
+      for (let k = 0; k < p.length; k += 2) {
+        const ax = p[k] * box.w, ay = p[k + 1] * box.h
+        const bx = k + 2 < p.length ? p[k + 2] * box.w : ax, by = k + 2 < p.length ? p[k + 3] * box.h : ay
+        const dx = bx - ax, dy = by - ay
+        const len2 = dx * dx + dy * dy
+        const t = len2 ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / len2)) : 0
+        if (Math.hypot(px - (ax + t * dx), py - (ay + t * dy)) <= r) { gone.current.add(i); changed = true; break }
+      }
+    })
+    return changed
+  }
+
   const down = (e: React.PointerEvent) => {
     if (locked || !accept(e.pointerType) || activeId.current !== null) return
     e.preventDefault()
@@ -116,16 +166,33 @@ export default function HandCanvas({ strokes, onChange, tool, size = PEN_SIZES.m
     try { live.current!.setPointerCapture(e.pointerId) } catch { /* 캡처 실패해도 필기는 계속 */ }
     const [x, y] = pt(e.nativeEvent, live.current!.getBoundingClientRect())
     const pen = e.pointerType === 'pen'
-    cur.current = tool === 'eraser'
-      ? { t: 'e', w: ERASER_W, p: [x, y] }
-      : { t: 'p', w: size, p: [x, y], ...(pen ? { pr: [e.pressure || 0.5] } : {}) }
+    if (tool === 'eraser') {
+      erasing.current = true
+      eraseAt(x, y)
+      schedule()
+      return
+    }
+    cur.current = { t: 'p', w: size, p: [x, y], ...(pen ? { pr: [e.pressure || 0.5] } : {}) }
     schedule()
   }
   const move = (e: React.PointerEvent) => {
+    if (activeId.current !== e.pointerId) return
     const s = cur.current
-    if (activeId.current !== e.pointerId || !s) return
+    const r0 = live.current!.getBoundingClientRect()
+    if (erasing.current) {
+      e.preventDefault()
+      const evs0 = e.nativeEvent.getCoalescedEvents?.() ?? []
+      let changed = false
+      for (const ce of evs0.length ? evs0 : [e.nativeEvent]) {
+        const [x, y] = pt(ce, r0)
+        if (eraseAt(x, y)) changed = true
+      }
+      if (changed) schedule()
+      return
+    }
+    if (!s) return
     e.preventDefault()
-    const r = live.current!.getBoundingClientRect()
+    const r = r0
     const ne = e.nativeEvent
     const evs = ne.getCoalescedEvents?.() ?? []
     for (const ce of evs.length ? evs : [ne]) {
@@ -144,6 +211,15 @@ export default function HandCanvas({ strokes, onChange, tool, size = PEN_SIZES.m
   const up = (e: React.PointerEvent) => {
     if (activeId.current !== e.pointerId) return
     activeId.current = null
+    if (erasing.current) {
+      erasing.current = false
+      const hit = new Set(gone.current)
+      gone.current.clear()
+      if (raf.current) { cancelAnimationFrame(raf.current); raf.current = 0 }
+      if (hit.size) onChange(strokes.filter((_, i) => !hit.has(i)))
+      else drawBase()
+      return
+    }
     const s = cur.current
     cur.current = null
     if (raf.current) { cancelAnimationFrame(raf.current); raf.current = 0 }

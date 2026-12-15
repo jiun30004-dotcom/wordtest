@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, Eraser, Eye, Pen, Star, Trash2, Undo2, Volume2, X } from 'lucide-react'
 import { db, saveSettings, useSettings } from '../db'
 import { shuffleArr } from '../lib/quiz'
-import { addActivity } from '../lib/progress'
+import { addActivity, recordStudy } from '../lib/progress'
 import { speak } from '../lib/tts'
 import type { ID, Stroke, Word } from '../types'
 import HandCanvas, { PEN_SIZES } from '../components/HandCanvas'
@@ -20,6 +20,7 @@ const HOW_KEY = 'studyHow'
 export default function Study({ go, ids, title, back }: { go: (r: Route) => void; ids: ID[]; title: string; back?: { n: 'folder' | 'set'; id: ID } }) {
   const settings = useSettings()
   const [words, setWords] = useState<Map<ID, Word>>(new Map())
+  const [loaded, setLoaded] = useState(false)
   const [order, setOrder] = useState<ID[]>(ids)
   const [shuffle, setShuffle] = useState(false)
   const [pos, setPos] = useState(0)
@@ -30,16 +31,18 @@ export default function Study({ go, ids, title, back }: { go: (r: Route) => void
   const counted = useRef(new Set<ID>()) // 오늘의 목표에 이미 더한 카드
 
   useEffect(() => {
-    db.words.bulkGet(ids).then((ws) => setWords(new Map(ws.filter(Boolean).map((w) => [w!.id!, w!]))))
+    db.words.bulkGet(ids).then((ws) => { setWords(new Map(ws.filter(Boolean).map((w) => [w!.id!, w!]))); setLoaded(true) })
   }, [ids])
 
   const setHow = (h: How) => { localStorage.setItem(HOW_KEY, h); setHowState(h) }
   const finger = settings.fingerWrite === 'on' || (settings.fingerWrite === 'auto' && !isIPad())
   const accept = useCallback((t: string) => t === 'pen' || t === 'mouse' || (t === 'touch' && finger), [finger])
 
-  const N = order.length
+  // 다른 기기에서 지워졌거나 없는 단어는 건너뛴다 (그대로 두면 "불러오는 중"에서 멈춤)
+  const list = useMemo(() => (loaded ? order.filter((x) => words.has(x)) : order), [loaded, order, words])
+  const N = list.length
   const i = Math.min(pos, Math.max(0, N - 1))
-  const id = order[i]
+  const id = list[i]
   const w = id ? words.get(id) : undefined
   const strokes = (id && ink[id]) || []
   const revealed = how === 'see' || !!(id && shown[id])
@@ -64,7 +67,7 @@ export default function Study({ go, ids, title, back }: { go: (r: Route) => void
   useEffect(() => {
     if (w && how === 'see' && settings.ttsAuto) say()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id, how])
+  }, [id, how, !!w])
 
   const reorder = (sh: boolean) => {
     setShuffle(sh)
@@ -83,6 +86,7 @@ export default function Study({ go, ids, title, back }: { go: (r: Route) => void
   const pct = N ? ((i + 1) / N) * 100 : 0
   const lines = useMemo(() => ({ backgroundImage: 'linear-gradient(to bottom, transparent calc(68% - 1px), rgba(84,104,232,0.28) calc(68% - 1px), rgba(84,104,232,0.28) 68%, transparent 68%)' }), [])
 
+  if (!loaded) return <div className="p-6 text-sub">불러오는 중…</div>
   if (!N) return <div className="p-6 text-sub">학습할 단어가 없습니다. <button className="underline" onClick={exit}>돌아가기</button></div>
   if (!w) return <div className="p-6 text-sub">불러오는 중…</div>
 
@@ -127,15 +131,19 @@ export default function Study({ go, ids, title, back }: { go: (r: Route) => void
 
       <div className="flex-1 min-h-0 flex flex-col gap-3 p-4 sm:p-5 max-w-4xl w-full mx-auto">
         {/* 플래시카드 */}
-        <div className="shrink-0 rounded-2xl border border-black/[0.06] bg-white shadow-sm px-5 py-5 text-center">
+        <div className="relative shrink-0 rounded-2xl border border-black/[0.06] bg-white shadow-sm px-5 py-5 text-center">
+          {(how === 'see' || revealed) && (
+            <button
+              className="absolute top-3 right-3 w-11 h-11 rounded-xl border border-black/[0.06] bg-white shadow-sm inline-flex items-center justify-center text-sub hover:text-ink hover:bg-zinc-50 active:bg-zinc-100 transition-colors"
+              onClick={() => say()}
+              aria-label="발음 듣기"
+            >
+              <Volume2 size={20} strokeWidth={1.5} />
+            </button>
+          )}
           {how === 'see' || revealed ? (
             <>
-              <div className="flex items-center justify-center gap-2">
-                <div className="text-4xl sm:text-5xl font-semibold tracking-tight text-ink leading-tight break-words">{w.foreign}</div>
-                <button className="w-10 h-10 rounded-xl inline-flex items-center justify-center text-sub hover:text-ink hover:bg-black/[0.05] transition-colors" onClick={() => say()} aria-label="발음">
-                  <Volume2 size={20} strokeWidth={1.5} />
-                </button>
-              </div>
+              <div className="text-4xl sm:text-5xl font-semibold tracking-tight text-ink leading-tight break-words">{w.foreign}</div>
               <div className="text-xl text-sub mt-1.5">{w.korean}</div>
               {w.example && (
                 <div className="mt-3 leading-snug">
@@ -164,7 +172,7 @@ export default function Study({ go, ids, title, back }: { go: (r: Route) => void
             onChange={(st) => {
               if (!id) return
               setInk((m) => ({ ...m, [id]: st }))
-              if (st.some((x) => x.t === 'p') && !counted.current.has(id)) { counted.current.add(id); addActivity(1) }
+              if (st.some((x) => x.t === 'p') && !counted.current.has(id)) { counted.current.add(id); addActivity(1); recordStudy(id) }
             }}
             tool={tool}
             size={PEN_SIZES[settings.penSize] * 1.5}

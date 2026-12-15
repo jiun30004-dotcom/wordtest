@@ -49,6 +49,23 @@ export function streakOf(days: Days): number {
   return n
 }
 
+/** 단어별 학습 기록 (이 기기에만 저장): 몇 번 써 봤는지, 마지막으로 언제 했는지 */
+export type StudyLog = Record<string, { n: number; at: number }>
+export async function recordStudy(id: string) {
+  await db.transaction('rw', db.kv, async () => {
+    const log: StudyLog = { ...((await db.kv.get('studied'))?.value ?? {}) }
+    log[id] = { n: (log[id]?.n ?? 0) + 1, at: Date.now() }
+    await db.kv.put({ key: 'studied', value: log })
+  })
+}
+export function useStudyLog(): StudyLog {
+  return useLiveQuery(async () => ((await db.kv.get('studied'))?.value ?? {}) as StudyLog, []) ?? {}
+}
+export function agoText(t: number): string {
+  const days = Math.round((new Date(dayKey()).getTime() - new Date(dayKey(new Date(t))).getTime()) / 86400000)
+  return days <= 0 ? '오늘' : days === 1 ? '어제' : `${days}일 전`
+}
+
 export function useActivity() {
   const days = useLiveQuery(async () => ((await db.kv.get('activity'))?.value ?? {}) as Days, []) ?? {}
   const today = days[dayKey()] ?? 0

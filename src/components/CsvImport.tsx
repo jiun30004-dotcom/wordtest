@@ -46,6 +46,7 @@ export default function CsvImport({ folders, presetFolderId, defaultLang, onClos
 
   const run = async () => {
     setBusy(true)
+    try {
     const now = Date.now()
     let folderId: ID
     let fl: Lang = lang
@@ -58,8 +59,12 @@ export default function CsvImport({ folders, presetFolderId, defaultLang, onClos
       ...(r.example ? { example: r.example } : {}), ...(r.exampleKo ? { exampleKo: r.exampleKo } : {}),
       starred: 0 as const, wrongCount: 0, correctCount: 0, createdAt: now + k,
     })))
-    setBusy(false)
     onDone(folderId)
+    } catch (e: any) {
+      alert('가져오기에 실패했습니다: ' + (e?.message ?? e))
+    } finally {
+      setBusy(false)
+    }
   }
 
   return (

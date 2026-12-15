@@ -4,6 +4,7 @@ import { isWeak } from '../db'
 import type { Mode, Word } from '../types'
 import { Btn, Seg } from './ui'
 import { Garden } from './Progress'
+import { agoText, useStudyLog } from '../lib/progress'
 
 const MODE_KEY = 'lastMode'
 const loadMode = (): Mode => {
@@ -21,6 +22,9 @@ export default function TestLauncher({ words, allLabel, onRun, onStudy }: {
   const [mode, setModeState] = useState<Mode>(loadMode)
   const setMode = (m: Mode) => { localStorage.setItem(MODE_KEY, m); setModeState(m) }
   const stars = words.filter((w) => w.starred)
+  const log = useStudyLog()
+  const studied = words.filter((w) => log[w.id!])
+  const lastAt = studied.reduce((m, w) => Math.max(m, log[w.id!].at), 0)
   const weak = words.filter(isWeak)
 
   return (
@@ -28,7 +32,8 @@ export default function TestLauncher({ words, allLabel, onRun, onStudy }: {
       <div className="flex flex-wrap items-center gap-3 mb-5 pb-5 border-b border-black/[0.06]">
         <div className="min-w-0 flex-1">
           <div className="text-[17px] font-medium text-ink inline-flex items-center gap-2"><BookOpen size={17} strokeWidth={1.5} className="text-accent" />학습 모드</div>
-          <div className="text-sm text-sub mt-0.5">플래시카드를 보면서 직접 써 보며 외웁니다. 채점·기록은 없어요.</div>
+          <div className="text-sm text-sub mt-0.5">플래시카드를 보면서 직접 써 보며 외웁니다. 채점은 없어요.</div>
+          <div className="text-xs text-sub mt-1 tabular-nums">{studied.length ? `학습 기록: ${studied.length} / ${words.length}단어 써 봄 · 마지막 ${agoText(lastAt)}` : '아직 학습한 단어가 없어요'}</div>
         </div>
         <Btn disabled={!words.length} onClick={() => onStudy(words, '학습')}>
           <span>전체 학습</span>
