@@ -37,6 +37,8 @@ export interface Settings {
   input: InputKind
   seeded: boolean
   penSize: 's' | 'm' | 'l'
+  /** 하루 목표 단어 수 */
+  dailyGoal: number
 }
 
 export interface Stroke { t: 'p' | 'e'; w: number; p: number[]; pr?: number[] } // p: 정규화(0~1) x,y 쌍, pr: 애플펜슬 필압(0~1)
@@ -61,6 +63,8 @@ export interface QuizSession {
   finished: boolean
   ttsAuto: boolean
   startedAt: number
+  /** 이 시험으로 숙련 단계가 오른 단어 수 */
+  grew?: number
   /** 시험을 시작한 화면 (결과·나가기 후 복귀용) */
   back?: { n: 'folder' | 'set'; id: ID }
 }

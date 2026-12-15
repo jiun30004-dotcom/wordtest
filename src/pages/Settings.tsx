@@ -49,6 +49,9 @@ export default function Settings({ go }: { go: (r: Route) => void }) {
         <SyncCard />
 
         <div className="rounded-2xl border border-black/[0.06] bg-white shadow-sm px-5 sm:px-6 divide-y divide-black/[0.05]">
+          <Row title="하루 목표" desc="하루에 공부할 단어 수. 시험에서 정답을 확인한 단어와 학습 모드에서 쓴 카드가 합산됩니다. (이 기기에만 저장)">
+            <Seg value={String(st.dailyGoal)} onChange={(v) => saveSettings({ dailyGoal: Number(v) })} options={['10', '20', '30', '50'].map((v) => ({ v, label: `${v}단어` }))} />
+          </Row>
           <Row title="채점 모드" desc="엄격: 복수 뜻 중 일부만 써도 오답 재시험에 포함 (기본). 관대: 부분 정답도 정답 처리. 다음 시험부터 적용됩니다.">
             <Seg value={st.gradeMode} onChange={(v) => saveSettings({ gradeMode: v })} options={[{ v: 'strict', label: '엄격 (기본)' }, { v: 'lenient', label: '관대' }]} />
           </Row>

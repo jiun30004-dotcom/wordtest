@@ -4,6 +4,7 @@ import Home from './pages/Home'
 import FolderPage from './pages/FolderPage'
 import SetPage from './pages/SetPage'
 import Quiz from './pages/Quiz'
+import Study from './pages/Study'
 import Result from './pages/Result'
 import Settings from './pages/Settings'
 
@@ -12,6 +13,7 @@ export type Route =
   | { n: 'folder'; id: ID }
   | { n: 'set'; id: ID }
   | { n: 'quiz' }
+  | { n: 'study'; ids: ID[]; title: string; back?: { n: 'folder' | 'set'; id: ID } }
   | { n: 'result' }
   | { n: 'settings' }
 
@@ -33,6 +35,7 @@ export default function App() {
     case 'folder': return <FolderPage id={route.id} go={go} />
     case 'set': return <SetPage id={route.id} go={go} />
     case 'quiz': return <Quiz go={go} />
+    case 'study': return <Study go={go} ids={route.ids} title={route.title} back={route.back} />
     case 'result': return <Result go={go} />
     case 'settings': return <Settings go={go} />
     default: return <Home go={go} />

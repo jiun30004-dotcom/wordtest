@@ -2,6 +2,7 @@ import { useRef, useState, useEffect } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Pencil, Plus, Star, Trash2, Volume2 } from 'lucide-react'
 import { db, isWeak, useSettings } from '../db'
+import { STAGES, stageOf } from '../lib/progress'
 import { speak } from '../lib/tts'
 import { startQuiz } from '../lib/quiz'
 import type { ID, Mode, Word } from '../types'
@@ -32,6 +33,7 @@ export default function SetPage({ id, go }: { id: ID; go: (r: Route) => void }) 
     await startQuiz({ wordIds: ws.map((w) => w.id!), title: `${set.name} · ${label}`, mode, back: { n: 'set', id } })
     go({ n: 'quiz' })
   }
+  const study = (ws: Word[], label: string) => go({ n: 'study', ids: ws.map((w) => w.id!), title: `${set.name} · ${label}`, back: { n: 'set', id } })
 
   return (
     <>
@@ -55,7 +57,7 @@ export default function SetPage({ id, go }: { id: ID; go: (r: Route) => void }) 
       />
 
       <div className="max-w-4xl mx-auto px-5 sm:px-6 py-6 sm:py-8 space-y-6">
-        <TestLauncher words={words} allLabel="세트 전체 시험" onRun={run} />
+        <TestLauncher words={words} allLabel="세트 전체 시험" onRun={run} onStudy={study} />
 
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Seg
@@ -88,6 +90,7 @@ export default function SetPage({ id, go }: { id: ID; go: (r: Route) => void }) 
                   <div key={w.id} className={`flex ${showEx && w.example ? 'items-start' : 'items-center'} gap-2 pl-4 sm:pl-5 pr-2 py-3 min-h-[56px]`}>
                     <div className={`flex-1 min-w-0 sm:grid sm:grid-cols-2 ${showEx && w.example ? 'sm:items-start' : 'sm:items-center'}`}>
                       <div className="flex items-center gap-2 min-w-0 sm:pr-5">
+                        <span className="shrink-0 text-[15px] leading-none" title={STAGES[stageOf(w)].name}>{STAGES[stageOf(w)].emoji}</span>
                         <span className="font-medium text-[17px] text-ink break-words min-w-0">{w.foreign}</span>
                         {w.wrongCount > 0 && (
                           <span className={`shrink-0 text-[12px] font-medium px-1.5 py-0.5 rounded-md tabular-nums ${isWeak(w) ? 'bg-red-50 text-bad' : 'bg-[#F1F3F5] text-sub'}`}>

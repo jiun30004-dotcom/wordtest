@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ArrowLeft, Home as HomeIcon, RefreshCw, RotateCcw, Star } from 'lucide-react'
 import { db } from '../db'
+import { STAGES, useActivity } from '../lib/progress'
 import { clearSession, isWrong, loadSession, promptAnswer, startQuiz } from '../lib/quiz'
 import type { ID, QuizSession, Word } from '../types'
 import { Btn, Header } from '../components/ui'
@@ -9,6 +10,7 @@ import type { Route } from '../App'
 export default function Result({ go }: { go: (r: Route) => void }) {
   const [s, setS] = useState<QuizSession | null>(null)
   const [words, setWords] = useState<Map<ID, Word>>(new Map())
+  const { today, streak } = useActivity()
 
   useEffect(() => {
     ;(async () => {
@@ -67,6 +69,11 @@ export default function Result({ go }: { go: (r: Route) => void }) {
               </div>
             </div>
           </div>
+        </div>
+
+        <div className="rounded-2xl border border-black/[0.06] bg-white shadow-sm px-5 sm:px-6 py-4 flex flex-wrap items-center gap-x-6 gap-y-2 text-[15px]">
+          <span className="text-ink">{pct === 100 && done.length > 0 ? '🎉 만점!' : (s.grew ?? 0) > 0 ? STAGES[1].emoji : '👍'} {(s.grew ?? 0) > 0 ? <><b className="font-semibold">{s.grew}단어</b>가 한 단계 자랐어요</> : '꾸준히 하면 단어가 자라요'}</span>
+          <span className="text-sub tabular-nums">🔥 {streak}일 연속 · 오늘 {today}단어</span>
         </div>
 
         <div className="space-y-2.5">

@@ -10,6 +10,8 @@ interface Props {
   /** 펜 굵기(px). 필압에 따라 대략 0.5배~1.4배로 변한다 */
   size?: number
   locked?: boolean
+  /** 확대해서 쓸 때 배율. 저장되는 획은 그대로 두고 그릴 때만 굵기를 키운다 */
+  zoom?: number
   /** pointerType 허용 여부: 아이패드는 pen 만, 아이폰은 touch 도 허용 */
   accept: (pointerType: string) => boolean
 }
@@ -32,11 +34,11 @@ function fillOutline(ctx: CanvasRenderingContext2D, pts: number[][]) {
   ctx.fill()
 }
 
-function drawStroke(ctx: CanvasRenderingContext2D, s: Stroke, w: number, h: number, done = true) {
+function drawStroke(ctx: CanvasRenderingContext2D, s: Stroke, w: number, h: number, done = true, zoom = 1) {
   const pts = s.p
   if (s.t === 'e') {
     ctx.globalCompositeOperation = 'destination-out'
-    ctx.lineWidth = s.w
+    ctx.lineWidth = s.w * zoom
     ctx.lineCap = 'round'
     ctx.lineJoin = 'round'
     ctx.beginPath()
@@ -51,10 +53,10 @@ function drawStroke(ctx: CanvasRenderingContext2D, s: Stroke, w: number, h: numb
   const input: number[][] = []
   for (let i = 0, k = 0; i < pts.length; i += 2, k++) input.push([pts[i] * w, pts[i + 1] * h, s.pr?.[k] ?? 0.5])
   const outline = getStroke(input, {
-    size: s.w * 1.35,
-    thinning: s.pr ? 0.55 : 0.35, // 필압이 있으면(애플펜슬) 굵기 변화를 크게
-    smoothing: 0.6,
-    streamline: 0.35,
+    size: s.w * zoom * 1.35,
+    thinning: s.pr ? 0.4 : 0.3, // 필압이 있으면(애플펜슬) 굵기 변화를 조금 더 줌
+    smoothing: 0.75,
+    streamline: 0.55, // 손떨림·센서 잡음을 더 눌러 선을 곱게
     simulatePressure: !s.pr, // 손가락은 속도로 굵기를 흉내
     last: done,
     start: { taper: 0, cap: true },
@@ -63,7 +65,7 @@ function drawStroke(ctx: CanvasRenderingContext2D, s: Stroke, w: number, h: numb
   fillOutline(ctx, outline)
 }
 
-export default function HandCanvas({ strokes, onChange, tool, size = PEN_SIZES.m, locked, accept }: Props) {
+export default function HandCanvas({ strokes, onChange, tool, size = PEN_SIZES.m, locked, accept, zoom = 1 }: Props) {
   const [wrap, box] = useSize<HTMLDivElement>()
   const base = useRef<HTMLCanvasElement>(null) // 다 쓴 획
   const live = useRef<HTMLCanvasElement>(null) // 지금 쓰는 획만 (매 프레임 이것만 다시 그림)
@@ -87,10 +89,10 @@ export default function HandCanvas({ strokes, onChange, tool, size = PEN_SIZES.m
   const drawBase = useCallback((extra?: Stroke) => {
     const ctx = prep(base.current)
     if (!ctx) return
-    for (const s of strokes) drawStroke(ctx, s, box.w, box.h)
-    if (extra) drawStroke(ctx, extra, box.w, box.h) // 지우개는 아래층에서 바로 지운다
+    for (const s of strokes) drawStroke(ctx, s, box.w, box.h, true, zoom)
+    if (extra) drawStroke(ctx, extra, box.w, box.h, true, zoom) // 지우개는 아래층에서 바로 지운다
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [strokes, box.w, box.h])
+  }, [strokes, box.w, box.h, zoom])
 
   useEffect(() => { drawBase(); prep(live.current) }, [drawBase])
 
@@ -100,7 +102,7 @@ export default function HandCanvas({ strokes, onChange, tool, size = PEN_SIZES.m
     if (!s) return
     if (s.t === 'e') { drawBase(s); return }
     const ctx = prep(live.current)
-    if (ctx) drawStroke(ctx, s, box.w, box.h, false)
+    if (ctx) drawStroke(ctx, s, box.w, box.h, false, zoom)
   }
   const schedule = () => { if (!raf.current) raf.current = requestAnimationFrame(drawLive) }
 
@@ -128,8 +130,14 @@ export default function HandCanvas({ strokes, onChange, tool, size = PEN_SIZES.m
     const evs = ne.getCoalescedEvents?.() ?? []
     for (const ce of evs.length ? evs : [ne]) {
       const [x, y] = pt(ce, r)
+      const n = s.p.length
+      // 0.7px 도 안 움직인 점은 버려 센서 잡음으로 선이 거칠어지는 것을 막는다
+      if (n >= 2 && Math.hypot((x - s.p[n - 2]) * r.width, (y - s.p[n - 1]) * r.height) < 0.7) continue
       s.p.push(x, y)
-      s.pr?.push(ce.pressure || 0.5)
+      if (s.pr) {
+        const prev = s.pr[s.pr.length - 1]
+        s.pr.push(prev + ((ce.pressure || 0.5) - prev) * 0.35) // 필압을 완만하게 이어 굵기가 출렁이지 않게
+      }
     }
     schedule()
   }
@@ -144,7 +152,7 @@ export default function HandCanvas({ strokes, onChange, tool, size = PEN_SIZES.m
       if (s.pr && s.pr.length > 2) s.pr[s.pr.length - 1] = s.pr[s.pr.length - 2]
       // 다 쓴 획을 아래층에 바로 그려서 깜빡임 없이 넘긴다
       const ctx = base.current?.getContext('2d')
-      if (ctx && s.t === 'p') drawStroke(ctx, s, box.w, box.h)
+      if (ctx && s.t === 'p') drawStroke(ctx, s, box.w, box.h, true, zoom)
       prep(live.current)
       onChange([...strokes, s])
     }

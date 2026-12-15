@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Check, ChevronLeft, ChevronRight, Eraser, Pen, Star, Triangle, Undo2, Volume2, X } from 'lucide-react'
+import { Check, ChevronLeft, ChevronRight, Eraser, Maximize2, Pen, Star, Triangle, Undo2, Volume2, X } from 'lucide-react'
 import { db, saveSettings, useSettings } from '../db'
 import { gradeTyping } from '../lib/grader'
 import { buildItems, dirFor, promptAnswer, shuffleArr, isWrong } from '../lib/quiz'
 import { speak } from '../lib/tts'
+import { addActivity, stageFor } from '../lib/progress'
 import type { ID, Direction, InputKind, QuizSession, Res, Settings, Stroke, Word } from '../types'
 import HandCanvas, { PEN_SIZES } from '../components/HandCanvas'
 import { Btn, Seg, Toggle, isIPad, useSize, useViewportWide } from '../components/ui'
@@ -114,18 +115,23 @@ export default function Quiz({ go }: { go: (r: Route) => void }) {
           finishing.current = false
           return
         }
+        let grew = cur.grew ?? 0
         if (!cur.applied) {
+          grew = 0
           await db.transaction('rw', db.words, async () => {
             for (let i = 0; i < cur.items.length; i++) {
               if (!cur.rev[i]) continue
               const w = await db.words.get(cur.items[i].wordId)
               if (!w) continue
-              if (isWrong(cur, i)) await db.words.update(w.id!, { wrongCount: w.wrongCount + 1 })
-              else await db.words.update(w.id!, { correctCount: w.correctCount + 1 })
+              const wrongNow = isWrong(cur, i)
+              const c = w.correctCount + (wrongNow ? 0 : 1), x = w.wrongCount + (wrongNow ? 1 : 0)
+              if (stageFor(c, x) > stageFor(w.correctCount, w.wrongCount)) grew++
+              await db.words.update(w.id!, { correctCount: c, wrongCount: x })
             }
           })
         }
-        await db.kv.put({ key: 'activeQuiz', value: { ...cur, finished: true, applied: true } })
+        if (!cur.applied) await addActivity(cur.items.filter((_, i) => cur.rev[i]).length)
+        await db.kv.put({ key: 'activeQuiz', value: { ...cur, finished: true, applied: true, grew } })
         localStorage.removeItem('inQuiz')
         go({ n: 'result' })
       },
@@ -257,7 +263,7 @@ export default function Quiz({ go }: { go: (r: Route) => void }) {
 /* ------------------------------------------------------------------ */
 /* 공통: 답안 칸 (필기 캔버스 / 타이핑 입력 + 채점 오버레이)            */
 /* ------------------------------------------------------------------ */
-function AnswerArea({ idx, q, className = '', big, onEnter }: { idx: number; q: Q; className?: string; big?: boolean; onEnter?: () => void }) {
+function AnswerArea({ idx, q, className = '', big, onEnter, zoom = 1, onZoom }: { idx: number; q: Q; className?: string; big?: boolean; onEnter?: () => void; zoom?: number; onZoom?: (aspect: number, width: number) => void }) {
   const { s } = q
   const it = s.items[idx]
   const w = q.words.get(it.wordId)
@@ -296,10 +302,10 @@ function AnswerArea({ idx, q, className = '', big, onEnter }: { idx: number; q: 
   const inkScale = band && cell.h ? Math.max(0.4, (cell.h - band) / cell.h) : 1
 
   return (
-    <div ref={cellRef} className={`relative overflow-hidden bg-white ${className}`} onClick={revealed ? () => q.toggleRes(idx) : undefined}>
+    <div ref={cellRef} data-cell className={`relative overflow-hidden bg-white ${className}`} onClick={revealed ? () => q.toggleRes(idx) : undefined}>
       {showCanvas && (
         <div className="absolute inset-0" style={inkScale < 1 ? { transform: `scale(${inkScale})`, transformOrigin: 'top center' } : undefined}>
-          <HandCanvas strokes={strokes} onChange={(st) => q.setInk(idx, st)} tool={q.tool} size={PEN_SIZES[q.settings.penSize]} locked={revealed} accept={q.accept} />
+          <HandCanvas strokes={strokes} onChange={(st) => q.setInk(idx, st)} tool={q.tool} size={PEN_SIZES[q.settings.penSize]} locked={revealed} accept={q.accept} zoom={zoom} />
         </div>
       )}
       {!revealed && s.input === 'type' && (
@@ -313,6 +319,16 @@ function AnswerArea({ idx, q, className = '', big, onEnter }: { idx: number; q: 
           placeholder={big ? '정답을 입력하세요' : ''}
           className={`absolute inset-0 w-full h-full bg-transparent outline-none px-9 text-center text-ink placeholder:text-zinc-300 ${big ? 'text-2xl' : 'text-base'}`}
         />
+      )}
+      {!revealed && onZoom && (
+        <button
+          className="absolute bottom-1 left-1 w-7 h-7 rounded-md inline-flex items-center justify-center text-zinc-300 hover:text-sub hover:bg-black/[0.05] z-10 transition-colors"
+          title="칸 확대"
+          aria-label="칸 확대"
+          onClick={(e) => { const r = e.currentTarget.closest('[data-cell]')!.getBoundingClientRect(); onZoom(r.width / r.height, r.width) }}
+        >
+          <Maximize2 size={13} strokeWidth={1.5} />
+        </button>
       )}
       {!revealed && hasContent && (
         <button
@@ -384,6 +400,7 @@ function IconBtn({ children, on, onClick, label }: { children: React.ReactNode; 
 /* ------------------------------------------------------------------ */
 function Sheet({ q, wide }: { q: Q; wide: boolean }) {
   const { s } = q
+  const [zoomed, setZoomed] = useState<{ idx: number; aspect: number; width: number } | null>(null)
   const [ref, size] = useSize<HTMLDivElement>()
   const N = s.items.length
   const per = wide ? 2 : 1 // 아이패드 4칸(단어|뜻|단어|뜻), 아이폰 2칸
@@ -444,7 +461,7 @@ function Sheet({ q, wide }: { q: Q; wide: boolean }) {
                   </div>
                 )
                 const ansCell = (
-                  <AnswerArea key={`a${i}`} idx={i} q={q} className={cell} onEnter={() => nextInput(i)} />
+                  <AnswerArea key={`a${i}`} idx={i} q={q} className={cell} onEnter={() => nextInput(i)} onZoom={(aspect, width) => setZoomed({ idx: i, aspect, width })} />
                 )
                 return it.dir === 'f2k' ? [promptCell, ansCell] : [ansCell, promptCell]
               }),
@@ -474,7 +491,46 @@ function Sheet({ q, wide }: { q: Q; wide: boolean }) {
           )}
         </div>
       </div>
+      {zoomed && <ZoomCell q={q} z={zoomed} start={start} count={idxs.length} onChange={setZoomed} />}
     </>
+  )
+}
+
+/** 칸 확대: 같은 비율로 크게 띄워 쓴다. 획은 0~1 좌표라 닫으면 그대로 원래 칸에 들어간다 */
+function ZoomCell({ q, z, start, count, onChange }: {
+  q: Q; z: { idx: number; aspect: number; width: number }; start: number; count: number
+  onChange: (z: { idx: number; aspect: number; width: number } | null) => void
+}) {
+  const { s } = q
+  const it = s.items[z.idx]
+  const w = q.words.get(it.wordId)
+  const { prompt } = promptAnswer(it, w, s.mode)
+  const vw = typeof window !== 'undefined' ? window.innerWidth : 800
+  const vh = typeof window !== 'undefined' ? window.innerHeight : 600
+  // 가로는 화면의 92%, 세로는 화면의 55%를 넘지 않게 (키보드가 올라와도 보이도록)
+  const width = Math.min(vw * 0.92, vh * 0.55 * z.aspect, 900)
+  const height = width / z.aspect
+  const move = (d: number) => {
+    const n = z.idx + d
+    if (n < start || n >= start + count || s.rev[n]) return
+    onChange({ ...z, idx: n })
+  }
+  const canPrev = z.idx > start && !s.rev[z.idx - 1]
+  const canNext = z.idx < start + count - 1 && !s.rev[z.idx + 1]
+  return (
+    <div className="fixed inset-0 z-40 bg-black/35 flex items-center justify-center p-3" onClick={() => onChange(null)}>
+      <div className="flex flex-col items-center gap-3 max-w-full" onClick={(e) => e.stopPropagation()}>
+        <div className="text-center text-white text-2xl font-semibold tracking-tight drop-shadow">{prompt}</div>
+        <div className="rounded-2xl overflow-hidden border border-black/[0.08] shadow-xl" style={{ width, height }}>
+          <AnswerArea key={z.idx} idx={z.idx} q={q} big zoom={width / z.width} className="w-full h-full" onEnter={() => move(1)} />
+        </div>
+        <div className="flex items-center gap-2">
+          <Btn small disabled={!canPrev} onClick={() => move(-1)}><ChevronLeft size={15} strokeWidth={1.5} /><span>이전 칸</span></Btn>
+          <Btn small onClick={() => onChange(null)}><X size={15} strokeWidth={1.5} /><span>닫기</span></Btn>
+          <Btn small disabled={!canNext} onClick={() => move(1)}><span>다음 칸</span><ChevronRight size={15} strokeWidth={1.5} /></Btn>
+        </div>
+      </div>
+    </div>
   )
 }
 

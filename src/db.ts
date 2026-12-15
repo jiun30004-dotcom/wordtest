@@ -88,6 +88,7 @@ export const DEFAULTS: Settings = {
   input: 'pen',
   seeded: false,
   penSize: 'm',
+  dailyGoal: 20,
 }
 
 export async function getSettings(): Promise<Settings> {
