@@ -4,14 +4,14 @@ import { db, saveSettings, useSettings } from '../db'
 import { gradeTyping } from '../lib/grader'
 import { buildItems, dirFor, promptAnswer, shuffleArr, isWrong } from '../lib/quiz'
 import { speak } from '../lib/tts'
-import type { Direction, InputKind, QuizSession, Res, Settings, Stroke, Word } from '../types'
-import HandCanvas from '../components/HandCanvas'
+import type { ID, Direction, InputKind, QuizSession, Res, Settings, Stroke, Word } from '../types'
+import HandCanvas, { PEN_SIZES } from '../components/HandCanvas'
 import { Btn, Seg, Toggle, isIPad, useSize, useViewportWide } from '../components/ui'
 import type { Route } from '../App'
 
 interface Q {
   s: QuizSession
-  words: Map<number, Word>
+  words: Map<ID, Word>
   settings: Settings
   tool: 'pen' | 'eraser'
   accept: (t: string) => boolean
@@ -21,7 +21,7 @@ interface Q {
   reveal: (idxs: number[]) => void
   toggleRes: (i: number) => void
   setRes: (i: number, r: Res) => void
-  toggleStar: (id: number) => void
+  toggleStar: (id: ID) => void
   patch: (p: Partial<QuizSession>) => void
   finish: () => void
   say: (w: Word | undefined, rate?: number) => void
@@ -34,7 +34,7 @@ export default function Quiz({ go }: { go: (r: Route) => void }) {
   const settings = useSettings()
   const wide = useViewportWide()
   const [s, setS] = useState<QuizSession | null>(null)
-  const [words, setWords] = useState<Map<number, Word>>(new Map())
+  const [words, setWords] = useState<Map<ID, Word>>(new Map())
   const [tool, setTool] = useState<'pen' | 'eraser'>('pen')
   const sRef = useRef<QuizSession | null>(null)
   const lastCell = useRef(0)
@@ -232,6 +232,15 @@ export default function Quiz({ go }: { go: (r: Route) => void }) {
                   { v: 'eraser', label: <span className="inline-flex items-center gap-1"><Eraser size={12} strokeWidth={1.5} />지우개</span> },
                 ]}
               />
+              <Seg
+                small
+                value={settings.penSize}
+                onChange={(v) => saveSettings({ penSize: v })}
+                options={(['s', 'm', 'l'] as const).map((v) => ({
+                  v,
+                  label: <span aria-label={{ s: '가늘게', m: '보통', l: '굵게' }[v]} className="inline-flex w-4 justify-center"><span className="rounded-full bg-current" style={{ width: PEN_SIZES[v] + 2, height: PEN_SIZES[v] + 2 }} /></span>,
+                }))}
+              />
               <Btn small ghost onClick={undo} title="되돌리기">
                 <Undo2 size={14} strokeWidth={1.5} />
                 <span>되돌리기</span>
@@ -262,11 +271,35 @@ function AnswerArea({ idx, q, className = '', big, onEnter }: { idx: number; q: 
   const hasContent = strokes.length > 0 || typed !== ''
   const blank = !typed.trim() && strokes.length === 0
 
+  // 정답 보기: 맞은 칸은 내 답을 그대로 두고 체크 + 작은 정답, 틀린 칸·빈칸은 아래 띠에 정답
+  const ok = res === 'o' && !blank
+  const tone = blank ? 'zinc' : res === 'o' ? 'ok' : res === 'p' ? 'mid' : 'bad'
+  const bandCls = {
+    zinc: 'bg-zinc-100 text-zinc-500',
+    ok: 'bg-emerald-50 text-emerald-700',
+    mid: 'bg-amber-50 text-amber-700',
+    bad: 'bg-red-50 text-bad',
+  }[tone]
+  const answerText = g && g.verdict === 'partial'
+    ? g.parts.map((p, i) => <span key={i} className={p.ok ? '' : 'opacity-60'}>{i ? ', ' : ''}{p.label}{p.ok ? '' : '(누락)'}</span>)
+    : answer
+  const mark = (
+    <span className="w-6 h-6 inline-flex items-center justify-center">
+      {res === 'o' && <Check size={16} strokeWidth={2.25} className="text-emerald-600" />}
+      {res === 'p' && <Triangle size={14} strokeWidth={1.75} className="text-amber-500" />}
+      {res === 'x' && <X size={16} strokeWidth={2.25} className={blank ? 'text-zinc-400' : 'text-bad'} />}
+    </span>
+  )
+  const [cellRef, cell] = useSize<HTMLDivElement>()
+  // 띠 높이만큼 글씨를 가로세로 같은 비율로 줄여 위쪽에 둔다 (찌그러지지 않게)
+  const band = revealed && !ok ? (big ? 48 : 30) : 0
+  const inkScale = band && cell.h ? Math.max(0.4, (cell.h - band) / cell.h) : 1
+
   return (
-    <div className={`relative overflow-hidden bg-white ${className}`} onClick={revealed ? () => q.toggleRes(idx) : undefined}>
+    <div ref={cellRef} className={`relative overflow-hidden bg-white ${className}`} onClick={revealed ? () => q.toggleRes(idx) : undefined}>
       {showCanvas && (
-        <div className="absolute inset-0 transition-opacity" style={{ opacity: revealed ? 0.28 : 1 }}>
-          <HandCanvas strokes={strokes} onChange={(st) => q.setInk(idx, st)} tool={q.tool} locked={revealed} accept={q.accept} />
+        <div className="absolute inset-0" style={inkScale < 1 ? { transform: `scale(${inkScale})`, transformOrigin: 'top center' } : undefined}>
+          <HandCanvas strokes={strokes} onChange={(st) => q.setInk(idx, st)} tool={q.tool} size={PEN_SIZES[q.settings.penSize]} locked={revealed} accept={q.accept} />
         </div>
       )}
       {!revealed && s.input === 'type' && (
@@ -291,40 +324,43 @@ function AnswerArea({ idx, q, className = '', big, onEnter }: { idx: number; q: 
           <X size={14} strokeWidth={1.5} />
         </button>
       )}
+
       {revealed && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center px-2 text-center pointer-events-none">
-          {typed.trim() && typed.trim() !== answer.trim() && (
-            <div className={`text-sub max-w-full truncate ${big ? 'text-sm mb-1' : 'text-xs'}`}>
-              {big && <span className="mr-1 text-zinc-400">내 답</span>}
-              <span className={res === 'x' ? 'line-through' : ''}>{typed}</span>
+        <>
+          {/* 내 답 (타이핑) 또는 빈칸 표시 — 띠 위쪽 영역 */}
+          {(typed.trim() || blank) && (
+            <div
+              className={`absolute inset-x-0 top-0 flex items-center justify-center px-8 pointer-events-none ${blank ? 'text-zinc-400' : 'text-ink'} ${blank ? (big ? 'text-base' : 'text-[13px]') : big ? 'text-2xl' : 'text-base'}`}
+              style={{ bottom: band }}
+            >
+              {blank ? '빈칸' : <span className={`truncate ${res === 'x' ? 'line-through decoration-bad/60' : ''}`}>{typed}</span>}
             </div>
           )}
-          {blank && <div className={`text-sub ${big ? 'text-sm mb-1' : 'text-[12px]'}`}>빈칸</div>}
-          <div className={`font-semibold leading-tight ${blank ? 'text-zinc-400' : 'text-ink'} ${big ? 'text-3xl' : 'text-[17px]'}`}>
-            {g && g.verdict === 'partial'
-              ? g.parts.map((p, i) => (
-                  <span key={i} className={p.ok ? '' : 'text-bad'}>{i ? ', ' : ''}{p.label}{p.ok ? '' : '(누락)'}</span>
-                ))
-              : answer}
-          </div>
-        </div>
-      )}
-      {revealed && (
-        <div className="absolute top-1 right-1 z-10 flex items-center gap-1">
-          {g && res !== 'o' && (
-            <button
-              className="h-6 px-2 rounded-md border border-black/[0.08] bg-white shadow-xs text-[12px] font-medium text-ink hover:bg-zinc-50 transition-colors"
-              onClick={(e) => { e.stopPropagation(); q.setRes(idx, 'o') }}
-            >
-              {big ? '정답으로 인정' : '인정'}
-            </button>
+          {ok ? (
+            <>
+              {/* 타이핑이 정답과 똑같으면 작은 정답은 생략 */}
+              {typed.trim() !== answer.trim() && (
+                <div className={`absolute right-2 bottom-1 max-w-[70%] truncate text-emerald-700/80 pointer-events-none ${big ? 'text-base' : 'text-[13px]'}`}>{answerText}</div>
+              )}
+            </>
+          ) : (
+            <div className={`absolute inset-x-0 bottom-0 ${big ? 'h-12' : 'h-[30px]'} ${bandCls} flex items-center gap-1 pl-3 pr-1 pointer-events-none`}>
+              <div className={`flex-1 min-w-0 truncate font-semibold ${big ? 'text-2xl text-center pl-6' : 'text-[17px]'}`}>{answerText}</div>
+              {mark}
+            </div>
           )}
-          <span className="w-6 h-6 inline-flex items-center justify-center pointer-events-none">
-            {res === 'o' && <Check size={16} strokeWidth={2.25} className="text-emerald-600" />}
-            {res === 'p' && <Triangle size={14} strokeWidth={1.75} className="text-amber-500" />}
-            {res === 'x' && <X size={16} strokeWidth={2.25} className={blank ? 'text-zinc-400' : 'text-bad'} />}
-          </span>
-        </div>
+          <div className="absolute top-1 right-1 z-10 flex items-center gap-1">
+            {g && res !== 'o' && (
+              <button
+                className="h-6 px-2 rounded-md border border-black/[0.08] bg-white shadow-xs text-[12px] font-medium text-ink hover:bg-zinc-50 transition-colors"
+                onClick={(e) => { e.stopPropagation(); q.setRes(idx, 'o') }}
+              >
+                {big ? '정답으로 인정' : '인정'}
+              </button>
+            )}
+            {ok && <span className="pointer-events-none">{mark}</span>}
+          </div>
+        </>
       )}
     </div>
   )

@@ -1,6 +1,8 @@
 import { useRef, useState } from 'react'
 import { Download, FolderPlus, Trash2, Upload } from 'lucide-react'
-import { db, exportAll, importAll, saveSettings, useSettings } from '../db'
+import { deleteAllData, exportAll, importAll, saveSettings, useSettings } from '../db'
+import { useSync } from '../lib/sync'
+import SyncCard from '../components/SyncCard'
 import { seedSamples } from '../seed'
 import { Btn, Header, Seg } from '../components/ui'
 import type { Route } from '../App'
@@ -17,6 +19,8 @@ export default function Settings({ go }: { go: (r: Route) => void }) {
   const st = useSettings()
   const file = useRef<HTMLInputElement>(null)
   const [msg, setMsg] = useState('')
+  const signedIn = !!useSync().session
+  const everywhere = signedIn ? ' 로그인한 모든 기기에서도 함께 바뀝니다.' : ''
 
   const doExport = async () => {
     const data = await exportAll()
@@ -34,7 +38,7 @@ export default function Settings({ go }: { go: (r: Route) => void }) {
   }
   const doImport = async (f?: File) => {
     if (!f) return
-    if (!confirm('현재 데이터가 모두 백업 파일 내용으로 교체됩니다. 계속할까요?')) return
+    if (!confirm('현재 데이터가 모두 백업 파일 내용으로 교체됩니다.' + everywhere + ' 계속할까요?')) return
     try { await importAll(JSON.parse(await f.text())); setMsg('복원 완료') } catch (e: any) { setMsg('복원 실패: ' + e.message) }
   }
 
@@ -42,6 +46,8 @@ export default function Settings({ go }: { go: (r: Route) => void }) {
     <>
       <Header title="설정" onBack={() => go({ n: 'home' })} />
       <div className="max-w-4xl mx-auto px-5 sm:px-6 py-6 sm:py-8 space-y-6">
+        <SyncCard />
+
         <div className="rounded-2xl border border-black/[0.06] bg-white shadow-sm px-5 sm:px-6 divide-y divide-black/[0.05]">
           <Row title="채점 모드" desc="엄격: 복수 뜻 중 일부만 써도 오답 재시험에 포함 (기본). 관대: 부분 정답도 정답 처리. 다음 시험부터 적용됩니다.">
             <Seg value={st.gradeMode} onChange={(v) => saveSettings({ gradeMode: v })} options={[{ v: 'strict', label: '엄격 (기본)' }, { v: 'lenient', label: '관대' }]} />
@@ -79,8 +85,8 @@ export default function Settings({ go }: { go: (r: Route) => void }) {
               small
               danger
               onClick={async () => {
-                if (!confirm('정말 모든 데이터를 삭제할까요?')) return
-                await Promise.all([db.folders.clear(), db.sets.clear(), db.words.clear(), db.kv.delete('activeQuiz')])
+                if (!confirm('정말 모든 데이터를 삭제할까요?' + (signedIn ? ' 로그인한 모든 기기에서도 삭제됩니다.' : ''))) return
+                await deleteAllData()
                 setMsg('삭제했습니다.')
               }}
             >

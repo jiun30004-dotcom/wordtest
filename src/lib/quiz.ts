@@ -1,5 +1,5 @@
 import { db, getSettings } from '../db'
-import type { Direction, Mode, QuizItem, QuizSession, Word } from '../types'
+import type { ID, Direction, Mode, QuizItem, QuizSession, Word } from '../types'
 
 export function shuffleArr<T>(a: T[]): T[] {
   const r = [...a]
@@ -14,7 +14,7 @@ export function dirFor(direction: Direction, k: number): 'f2k' | 'k2f' {
   return direction === 'cross' ? (k % 2 ? 'k2f' : 'f2k') : direction
 }
 
-export function buildItems(ids: number[], direction: Direction, shuffle: boolean): QuizItem[] {
+export function buildItems(ids: ID[], direction: Direction, shuffle: boolean): QuizItem[] {
   const order = shuffle ? shuffleArr(ids) : [...ids]
   return order.map((wordId, k) => ({ wordId, dir: dirFor(direction, k) }))
 }
@@ -27,7 +27,7 @@ export function promptAnswer(it: QuizItem, w: Word | undefined, mode: Mode) {
     : { prompt: w.korean, answer: w.foreign, foreignAnswer: true }
 }
 
-export async function startQuiz(o: { wordIds: number[]; title: string; mode: Mode; back?: QuizSession['back'] }) {
+export async function startQuiz(o: { wordIds: ID[]; title: string; mode: Mode; back?: QuizSession['back'] }) {
   const st = await getSettings()
   const s: QuizSession = {
     id: crypto.randomUUID?.() ?? String(Date.now()),

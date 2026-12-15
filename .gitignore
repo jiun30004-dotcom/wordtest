@@ -1,2 +1,5 @@
 node_modules
 dist
+
+# 로컬 환경 변수
+.env*.local

@@ -1,10 +1,13 @@
 export type Lang = 'es' | 'en'
-export interface Folder { id?: number; name: string; lang: Lang; createdAt: number }
-export interface WSet { id?: number; folderId: number; name: string; createdAt: number }
+/** 기기 간 겹치지 않는 고유 ID (UUID) */
+export type ID = string
+/** updatedAt: 마지막 수정 시각(ms). 동기화 시 최신 판단에 사용 */
+export interface Folder { id?: ID; name: string; lang: Lang; createdAt: number; updatedAt?: number }
+export interface WSet { id?: ID; folderId: ID; name: string; createdAt: number; updatedAt?: number }
 export interface Word {
-  id?: number
-  setId: number
-  folderId: number
+  id?: ID
+  setId: ID
+  folderId: ID
   lang: Lang
   foreign: string
   korean: string
@@ -16,6 +19,7 @@ export interface Word {
   wrongCount: number
   correctCount: number
   createdAt: number
+  updatedAt?: number
 }
 export interface KV { key: string; value: any }
 
@@ -32,11 +36,12 @@ export interface Settings {
   shuffle: boolean
   input: InputKind
   seeded: boolean
+  penSize: 's' | 'm' | 'l'
 }
 
-export interface Stroke { t: 'p' | 'e'; w: number; p: number[] } // p: 정규화(0~1) x,y 쌍
+export interface Stroke { t: 'p' | 'e'; w: number; p: number[]; pr?: number[] } // p: 정규화(0~1) x,y 쌍, pr: 애플펜슬 필압(0~1)
 export type Res = 'o' | 'x' | 'p'
-export interface QuizItem { wordId: number; dir: 'f2k' | 'k2f' }
+export interface QuizItem { wordId: ID; dir: 'f2k' | 'k2f' }
 export interface QuizSession {
   id: string
   title: string
@@ -45,7 +50,7 @@ export interface QuizSession {
   shuffle: boolean
   input: InputKind
   strict: boolean
-  baseIds: number[]
+  baseIds: ID[]
   items: QuizItem[]
   pos: number
   typed: Record<number, string>
@@ -57,5 +62,9 @@ export interface QuizSession {
   ttsAuto: boolean
   startedAt: number
   /** 시험을 시작한 화면 (결과·나가기 후 복귀용) */
-  back?: { n: 'folder' | 'set'; id: number }
+  back?: { n: 'folder' | 'set'; id: ID }
 }
+
+/** 동기화 대기열: 로컬에서 바뀌었지만 아직 서버에 올리지 않은 항목 */
+export type SyncTable = 'folders' | 'sets' | 'words'
+export interface Outbox { key: string; table: SyncTable; id: ID; deleted: 0 | 1; at: number }

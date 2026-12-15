@@ -2,13 +2,13 @@ import { useEffect, useState } from 'react'
 import { ArrowLeft, Home as HomeIcon, RefreshCw, RotateCcw, Star } from 'lucide-react'
 import { db } from '../db'
 import { clearSession, isWrong, loadSession, promptAnswer, startQuiz } from '../lib/quiz'
-import type { QuizSession, Word } from '../types'
+import type { ID, QuizSession, Word } from '../types'
 import { Btn, Header } from '../components/ui'
 import type { Route } from '../App'
 
 export default function Result({ go }: { go: (r: Route) => void }) {
   const [s, setS] = useState<QuizSession | null>(null)
-  const [words, setWords] = useState<Map<number, Word>>(new Map())
+  const [words, setWords] = useState<Map<ID, Word>>(new Map())
 
   useEffect(() => {
     ;(async () => {
@@ -30,7 +30,7 @@ export default function Result({ go }: { go: (r: Route) => void }) {
   const backLabel = s.back?.n === 'set' ? '세트로' : s.back?.n === 'folder' ? '폴더로' : '홈으로'
   const leave = async () => { await clearSession(); go(s.back ?? { n: 'home' }) }
 
-  const again = async (ids: number[], label: string) => {
+  const again = async (ids: ID[], label: string) => {
     if (!ids.length) return
     await startQuiz({ wordIds: ids, title: `${s.title.split(' · ')[0]} · ${label}`, mode: s.mode, back: s.back })
     go({ n: 'quiz' })

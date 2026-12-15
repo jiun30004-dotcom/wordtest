@@ -1,3 +1,4 @@
+import type { ID } from './types'
 import { useCallback, useState } from 'react'
 import Home from './pages/Home'
 import FolderPage from './pages/FolderPage'
@@ -8,8 +9,8 @@ import Settings from './pages/Settings'
 
 export type Route =
   | { n: 'home' }
-  | { n: 'folder'; id: number }
-  | { n: 'set'; id: number }
+  | { n: 'folder'; id: ID }
+  | { n: 'set'; id: ID }
   | { n: 'quiz' }
   | { n: 'result' }
   | { n: 'settings' }

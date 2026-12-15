@@ -19,6 +19,7 @@ export function Btn({ children, onClick, primary, ghost, danger, disabled, small
   return (
     <button
       title={title}
+      type={onClick ? 'button' : 'submit'}
       disabled={disabled}
       onClick={onClick}
       onPointerUp={blurOnPointer}

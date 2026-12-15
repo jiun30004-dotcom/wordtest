@@ -1,4 +1,4 @@
-import { db, getSettings, saveSettings } from './db'
+import { db, fixedId, getSettings, registerSampleWords, sampleWordIdByIndex, saveSettings, SAMPLE } from './db'
 import type { Lang } from './types'
 
 const ES: [string, string][] = [
@@ -30,20 +30,25 @@ const EN: [string, string][] = [
   ['require', '필요로 하다, 요구하다'],
 ]
 
-async function make(lang: Lang, folderName: string, setName: string, rows: [string, string][]) {
+registerSampleWords({ es: ES.map((r) => r[0]), en: EN.map((r) => r[0]) })
+
+/** 샘플은 고정 ID 를 써서 여러 기기에서 만들어도 동기화 시 하나로 합쳐진다 */
+async function make(lang: Lang, rows: [string, string][]) {
   const now = Date.now()
-  const folderId = await db.folders.add({ name: folderName, lang, createdAt: now })
-  const setId = await db.sets.add({ folderId, name: setName, createdAt: now })
-  await db.words.bulkAdd(
+  const { folder, set, n } = SAMPLE[lang]
+  const folderId = fixedId(n * 1000), setId = fixedId(n * 1000 + 1)
+  await db.folders.put({ id: folderId, name: folder, lang, createdAt: now })
+  await db.sets.put({ id: setId, folderId, name: set, createdAt: now })
+  await db.words.bulkPut(
     rows.map(([foreign, korean], i) => ({
-      setId, folderId, lang, foreign, korean, starred: 0 as const, wrongCount: 0, correctCount: 0, createdAt: now + i,
+      id: sampleWordIdByIndex(lang, i), setId, folderId, lang, foreign, korean, starred: 0 as const, wrongCount: 0, correctCount: 0, createdAt: now + i,
     })),
   )
 }
 
 export async function seedSamples() {
-  await make('es', '샘플 · 스페인어', 'Unit 1 기초 단어', ES)
-  await make('en', '샘플 · 영어', 'Day 1 필수 어휘', EN)
+  await make('es', ES)
+  await make('en', EN)
 }
 
 export async function ensureSeed() {

@@ -1,22 +1,24 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Pencil, Plus, Star, Trash2, Upload } from 'lucide-react'
 import { db, deleteFolder, deleteSet } from '../db'
 import { startQuiz } from '../lib/quiz'
-import type { Mode } from '../types'
+import type { ID, Mode } from '../types'
 import { Btn, Field, Header, Modal, inputCls } from '../components/ui'
 import TestLauncher from '../components/TestLauncher'
 import CsvImport from '../components/CsvImport'
 import type { Route } from '../App'
 
-export default function FolderPage({ id, go }: { id: number; go: (r: Route) => void }) {
-  const folder = useLiveQuery(() => db.folders.get(id), [id])
+export default function FolderPage({ id, go }: { id: ID; go: (r: Route) => void }) {
+  // 없으면 null (다른 기기에서 삭제된 경우), 불러오는 중이면 undefined
+  const folder = useLiveQuery(async () => (await db.folders.get(id)) ?? null, [id])
   const sets = useLiveQuery(() => db.sets.where('folderId').equals(id).toArray(), [id]) ?? []
   const words = useLiveQuery(() => db.words.where('folderId').equals(id).toArray(), [id]) ?? []
   const [addSet, setAddSet] = useState(false)
   const [csv, setCsv] = useState(false)
   const [setName, setSetName] = useState('')
   const allFolders = useLiveQuery(() => db.folders.toArray(), []) ?? []
+  useEffect(() => { if (folder === null) go({ n: 'home' }) }, [folder])
 
   if (!folder) return <Header title="…" onBack={() => go({ n: 'home' })} />
 

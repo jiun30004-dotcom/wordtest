@@ -14,11 +14,11 @@ function defaultFolderName(bases: string[]): string {
   p = p.replace(/[\s._\-·]+$/, '')
   return p.length >= 2 ? p : '가져온 단어'
 }
-import type { Folder, Lang } from '../types'
+import type { Folder, ID, Lang } from '../types'
 import { Btn, Field, Modal, Seg, inputCls } from './ui'
 
 export default function CsvImport({ folders, presetFolderId, defaultLang, onClose, onDone }: {
-  folders: Folder[]; presetFolderId?: number; defaultLang: Lang; onClose: () => void; onDone: (folderId: number) => void
+  folders: Folder[]; presetFolderId?: ID; defaultLang: Lang; onClose: () => void; onDone: (folderId: ID) => void
 }) {
   const [files, setFiles] = useState<FileResult[]>([])
   const [target, setTarget] = useState<string>(presetFolderId ? String(presetFolderId) : 'new')
@@ -47,11 +47,11 @@ export default function CsvImport({ folders, presetFolderId, defaultLang, onClos
   const run = async () => {
     setBusy(true)
     const now = Date.now()
-    let folderId: number
+    let folderId: ID
     let fl: Lang = lang
     if (target === 'new') folderId = await db.folders.add({ name: newName.trim() || '가져온 단어', lang, createdAt: now })
-    else { folderId = Number(target); fl = folders.find((f) => f.id === folderId)!.lang }
-    const setIds = new Map<string, number>()
+    else { folderId = target; fl = folders.find((f) => f.id === folderId)!.lang }
+    const setIds = new Map<string, ID>()
     for (const name of units.keys()) setIds.set(name, await db.sets.add({ folderId, name, createdAt: now }))
     await db.words.bulkAdd(rows.map((r, k) => ({
       setId: setIds.get(r.setName)!, folderId, lang: fl, foreign: r.foreign, korean: r.korean,

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ChevronRight, FolderPlus, Play, Settings, Star, Upload } from 'lucide-react'
 import { db } from '../db'
-import type { Lang } from '../types'
+import type { ID, Lang } from '../types'
 import { Btn, Field, Header, Modal, Seg, inputCls } from '../components/ui'
 import CsvImport from '../components/CsvImport'
 import { clearSession, loadSession } from '../lib/quiz'
@@ -20,7 +20,7 @@ export default function Home({ go }: { go: (r: Route) => void }) {
   const active = useLiveQuery(() => loadSession(), [])
 
   const shown = folders.filter((f) => tab === 'all' || f.lang === tab)
-  const stat = (id: number) => {
+  const stat = (id: ID) => {
     const ws = words.filter((w) => w.folderId === id)
     return { sets: sets.filter((s) => s.folderId === id).length, words: ws.length, stars: ws.filter((w) => w.starred).length }
   }
@@ -124,7 +124,7 @@ export default function Home({ go }: { go: (r: Route) => void }) {
   )
 }
 
-function NewFolder({ defaultLang, onClose, onDone }: { defaultLang: Lang; onClose: () => void; onDone: (id: number) => void }) {
+function NewFolder({ defaultLang, onClose, onDone }: { defaultLang: Lang; onClose: () => void; onDone: (id: ID) => void }) {
   const [name, setName] = useState('')
   const [lang, setLang] = useState<Lang>(defaultLang)
   const save = async () => {

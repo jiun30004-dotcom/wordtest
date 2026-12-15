@@ -1,23 +1,25 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, useEffect } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Pencil, Plus, Star, Trash2, Volume2 } from 'lucide-react'
 import { db, isWeak, useSettings } from '../db'
 import { speak } from '../lib/tts'
 import { startQuiz } from '../lib/quiz'
-import type { Mode, Word } from '../types'
+import type { ID, Mode, Word } from '../types'
 import { Btn, Header, Seg, Toggle, inputCls } from '../components/ui'
 import TestLauncher from '../components/TestLauncher'
 import type { Route } from '../App'
 
 type Filter = 'all' | 'star' | 'weak'
 
-export default function SetPage({ id, go }: { id: number; go: (r: Route) => void }) {
-  const set = useLiveQuery(() => db.sets.get(id), [id])
+export default function SetPage({ id, go }: { id: ID; go: (r: Route) => void }) {
+  // 없으면 null (다른 기기에서 삭제된 경우), 불러오는 중이면 undefined
+  const set = useLiveQuery(async () => (await db.sets.get(id)) ?? null, [id])
   const words = useLiveQuery(() => db.words.where('setId').equals(id).sortBy('createdAt'), [id]) ?? []
   const folder = useLiveQuery(() => (set ? db.folders.get(set.folderId) : undefined), [set])
+  useEffect(() => { if (set === null) go({ n: 'home' }) }, [set])
   const settings = useSettings()
   const [filter, setFilter] = useState<Filter>('all')
-  const [editing, setEditing] = useState<number | null>(null)
+  const [editing, setEditing] = useState<ID | null>(null)
   const [showEx, setShowExState] = useState(() => localStorage.getItem('showExamples') !== '0')
   const setShowEx = (v: boolean) => { localStorage.setItem('showExamples', v ? '1' : '0'); setShowExState(v) }
   const hasEx = words.some((w) => w.example)
@@ -170,7 +172,7 @@ function EditRow({ w, onDone }: { w: Word; onDone: () => void }) {
   )
 }
 
-function QuickAdd({ set, lang }: { set: { id?: number; folderId: number }; lang: 'es' | 'en' }) {
+function QuickAdd({ set, lang }: { set: { id?: ID; folderId: ID }; lang: 'es' | 'en' }) {
   const [f, setF] = useState('')
   const [k, setK] = useState('')
   const fr = useRef<HTMLInputElement>(null)
