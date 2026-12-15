@@ -5,7 +5,7 @@ import { db, isWeak, useSettings } from '../db'
 import { speak } from '../lib/tts'
 import { startQuiz } from '../lib/quiz'
 import type { Mode, Word } from '../types'
-import { Btn, Header, Seg, inputCls } from '../components/ui'
+import { Btn, Header, Seg, Toggle, inputCls } from '../components/ui'
 import TestLauncher from '../components/TestLauncher'
 import type { Route } from '../App'
 
@@ -18,6 +18,9 @@ export default function SetPage({ id, go }: { id: number; go: (r: Route) => void
   const settings = useSettings()
   const [filter, setFilter] = useState<Filter>('all')
   const [editing, setEditing] = useState<number | null>(null)
+  const [showEx, setShowExState] = useState(() => localStorage.getItem('showExamples') !== '0')
+  const setShowEx = (v: boolean) => { localStorage.setItem('showExamples', v ? '1' : '0'); setShowExState(v) }
+  const hasEx = words.some((w) => w.example)
 
   if (!set || !folder) return <Header title="…" onBack={() => go({ n: 'home' })} />
 
@@ -52,7 +55,7 @@ export default function SetPage({ id, go }: { id: number; go: (r: Route) => void
       <div className="max-w-4xl mx-auto px-5 sm:px-6 py-6 sm:py-8 space-y-6">
         <TestLauncher words={words} allLabel="세트 전체 시험" onRun={run} />
 
-        <div>
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <Seg
             value={filter}
             onChange={setFilter}
@@ -70,6 +73,7 @@ export default function SetPage({ id, go }: { id: number; go: (r: Route) => void
               { v: 'weak', label: <span className="tabular-nums">취약 단어 {words.filter(isWeak).length}</span> },
             ]}
           />
+          {hasEx && <Toggle small on={showEx} onChange={setShowEx} label="예문 보기" />}
         </div>
 
         <div className="flex flex-col gap-3">
@@ -79,8 +83,8 @@ export default function SetPage({ id, go }: { id: number; go: (r: Route) => void
                 editing === w.id ? (
                   <EditRow key={w.id} w={w} onDone={() => setEditing(null)} />
                 ) : (
-                  <div key={w.id} className="flex items-center gap-2 pl-4 sm:pl-5 pr-2 py-3 min-h-[56px]">
-                    <div className="flex-1 min-w-0 sm:grid sm:grid-cols-2 sm:items-center">
+                  <div key={w.id} className="flex items-start gap-2 pl-4 sm:pl-5 pr-2 py-3 min-h-[56px]">
+                    <div className="flex-1 min-w-0 sm:grid sm:grid-cols-2 sm:items-start">
                       <div className="flex items-center gap-2 min-w-0 sm:pr-5">
                         <span className="font-medium text-[15px] text-ink break-words min-w-0">{w.foreign}</span>
                         {w.wrongCount > 0 && (
@@ -89,17 +93,17 @@ export default function SetPage({ id, go }: { id: number; go: (r: Route) => void
                           </span>
                         )}
                       </div>
-                      <div className="mt-0.5 sm:mt-0 text-[15px] text-zinc-500 sm:text-zinc-600 break-words min-w-0 sm:border-l sm:border-black/[0.06] sm:pl-5">
-                        {w.korean}
+                      <div className="mt-0.5 sm:mt-0 min-w-0 sm:self-stretch sm:border-l sm:border-black/[0.06] sm:pl-5">
+                        <div className="text-[15px] text-zinc-500 sm:text-zinc-600 break-words">{w.korean}</div>
+                        {showEx && w.example && (
+                          <div className="mt-1.5 text-[13px] leading-snug break-words">
+                            <div className="text-zinc-600">{w.example}</div>
+                            {w.exampleKo && <div className="text-zinc-400 mt-0.5">{w.exampleKo}</div>}
+                          </div>
+                        )}
                       </div>
-                      {w.example && (
-                        <div className="sm:col-span-2 mt-1.5 text-[13px] leading-snug text-sub break-words">
-                          <span className="text-zinc-600">{w.example}</span>
-                          {w.exampleKo && <span className="block text-zinc-400">{w.exampleKo}</span>}
-                        </div>
-                      )}
                     </div>
-                    <div className="flex items-center shrink-0">
+                    <div className="flex items-center shrink-0 -my-1">
                       <button
                         className="w-8 h-8 rounded-lg inline-flex items-center justify-center hover:bg-black/[0.04] transition-colors"
                         title="별표"
