@@ -511,6 +511,13 @@ function Focus({ q }: { q: Q }) {
 
       <AnswerArea idx={i} q={q} big className="flex-1 min-h-[160px] rounded-2xl border border-black/[0.06] shadow-sm" onEnter={enter} />
 
+      {revealed && w?.example && (
+        <div className="shrink-0 text-center text-sm leading-snug px-2">
+          <div className="text-zinc-600">{w.example}</div>
+          {w.exampleKo && <div className="text-zinc-400 mt-0.5">{w.exampleKo}</div>}
+        </div>
+      )}
+
       <div className="shrink-0 flex flex-wrap items-center gap-2">
         <Btn disabled={i === 0} onClick={() => q.patch({ pos: i - 1 })} aria-label="이전">
           <ChevronLeft size={18} strokeWidth={1.5} />

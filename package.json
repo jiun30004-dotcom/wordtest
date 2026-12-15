@@ -7,7 +7,9 @@
     "dev": "vite --host",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host",
-    "test:grader": "tsx scripts/grader.test.ts"
+    "test:grader": "tsx scripts/grader.test.ts",
+    "test:csv": "tsx scripts/csv.test.ts",
+    "test": "npm run test:grader && npm run test:csv"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.1",

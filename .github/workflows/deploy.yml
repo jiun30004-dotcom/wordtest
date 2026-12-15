@@ -25,8 +25,8 @@ jobs:
 
       - run: npm ci
 
-      - name: Test grader
-        run: npm run test:grader
+      - name: Test
+        run: npm test
 
       - name: Build
         run: npm run build

@@ -92,6 +92,12 @@ export default function SetPage({ id, go }: { id: number; go: (r: Route) => void
                       <div className="mt-0.5 sm:mt-0 text-[15px] text-zinc-500 sm:text-zinc-600 break-words min-w-0 sm:border-l sm:border-black/[0.06] sm:pl-5">
                         {w.korean}
                       </div>
+                      {w.example && (
+                        <div className="sm:col-span-2 mt-1.5 text-[13px] leading-snug text-sub break-words">
+                          <span className="text-zinc-600">{w.example}</span>
+                          {w.exampleKo && <span className="block text-zinc-400">{w.exampleKo}</span>}
+                        </div>
+                      )}
                     </div>
                     <div className="flex items-center shrink-0">
                       <button

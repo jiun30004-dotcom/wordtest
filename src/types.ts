@@ -8,6 +8,10 @@ export interface Word {
   lang: Lang
   foreign: string
   korean: string
+  /** 예문 (선택) */
+  example?: string
+  /** 예문 해석 (선택) */
+  exampleKo?: string
   starred: 0 | 1
   wrongCount: number
   correctCount: number

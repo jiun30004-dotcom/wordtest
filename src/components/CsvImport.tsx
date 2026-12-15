@@ -17,6 +17,7 @@ export default function CsvImport({ folders, presetFolderId, defaultLang, onClos
 
   const base = fileName.replace(/\.[^.]+$/, '') || '가져온 단어'
   const units = new Map<string, number>()
+  const exCount = rows.filter((r) => r.example).length
   rows.forEach((r) => units.set(r.unit || base, (units.get(r.unit || base) ?? 0) + 1))
 
   const pick = async (f?: File) => {
@@ -39,6 +40,7 @@ export default function CsvImport({ folders, presetFolderId, defaultLang, onClos
     for (const name of units.keys()) setIds.set(name, await db.sets.add({ folderId, name, createdAt: now }))
     await db.words.bulkAdd(rows.map((r, k) => ({
       setId: setIds.get(r.unit || base)!, folderId, lang: fl, foreign: r.foreign, korean: r.korean,
+      ...(r.example ? { example: r.example } : {}), ...(r.exampleKo ? { exampleKo: r.exampleKo } : {}),
       starred: 0 as const, wrongCount: 0, correctCount: 0, createdAt: now + k,
     })))
     setBusy(false)
@@ -48,7 +50,7 @@ export default function CsvImport({ folders, presetFolderId, defaultLang, onClos
   return (
     <Modal title="CSV 업로드" onClose={onClose}>
       <p className="text-xs text-sub mb-4 leading-relaxed">
-        필수 컬럼 <b className="text-ink font-medium">foreign</b>(외국어), <b className="text-ink font-medium">korean</b>(뜻). 선택 컬럼 <b className="text-ink font-medium">unit</b>(세트명)이 있으면 하나의 CSV가 폴더 안의 여러 세트로 자동 분할됩니다.
+        필수 컬럼 <b className="text-ink font-medium">foreign</b>(외국어), <b className="text-ink font-medium">korean</b>(뜻). 선택 컬럼 <b className="text-ink font-medium">unit</b>(세트명)이 있으면 여러 세트로 자동 분할되고, <b className="text-ink font-medium">example</b>(예문)·<b className="text-ink font-medium">example_ko</b>(예문 해석)는 단어와 함께 저장됩니다. 헤더 없이 <i>단어, 뜻, 예문, 예문 해석</i> 순서여도 됩니다.
       </p>
       <input
         type="file"
@@ -60,8 +62,14 @@ export default function CsvImport({ folders, presetFolderId, defaultLang, onClos
       {rows.length > 0 && (
         <>
           <div className="rounded-xl bg-[#F1F3F5] p-3.5 text-sm text-ink mb-4">
-            <div className="font-medium tabular-nums">단어 {rows.length}개 · 세트 {units.size}개</div>
-            <ul className="mt-1.5 text-sub text-xs max-h-24 overflow-auto space-y-0.5 tabular-nums">
+            <div className="font-medium tabular-nums">단어 {rows.length}개 · 세트 {units.size}개{exCount > 0 && ` · 예문 ${exCount}개`}</div>
+            <ul className="mt-2 space-y-0.5 text-xs">
+              {rows.slice(0, 3).map((r, k) => (
+                <li key={k} className="truncate"><b className="font-medium">{r.foreign}</b> <span className="text-sub">— {r.korean}</span></li>
+              ))}
+            </ul>
+            <div className="mt-2.5 text-xs font-medium text-sub">세트</div>
+            <ul className="mt-1 text-sub text-xs max-h-24 overflow-auto space-y-0.5 tabular-nums">
               {[...units].map(([n, c]) => <li key={n}>{n} ({c})</li>)}
             </ul>
           </div>
