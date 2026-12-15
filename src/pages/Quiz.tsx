@@ -88,7 +88,7 @@ export default function Quiz({ go }: { go: (r: Route) => void }) {
           for (const i of idxs) {
             if (rev[i]) continue
             rev[i] = true
-            if (p.input === 'pen' && !(p.typed[i] ?? '').trim()) res[i] = res[i] ?? 'o'
+            if (p.input === 'pen' && !(p.typed[i] ?? '').trim()) res[i] = res[i] ?? ((p.ink[i] ?? []).length ? 'o' : 'x')
             else {
               const { answer } = promptAnswer(p.items[i], words.get(p.items[i].wordId), p.mode)
               res[i] = verdictToRes(gradeTyping(answer, p.typed[i] ?? '').verdict)
@@ -168,7 +168,7 @@ export default function Quiz({ go }: { go: (r: Route) => void }) {
   }
   const exit = () => {
     localStorage.removeItem('inQuiz')
-    go({ n: 'home' })
+    go(s.back ?? { n: 'home' })
   }
 
   return (
@@ -260,6 +260,7 @@ function AnswerArea({ idx, q, className = '', big, onEnter }: { idx: number; q: 
   const g = revealed && typed.trim() ? gradeTyping(answer, typed) : null
   const showCanvas = (s.input === 'pen' && !revealed) || (revealed && strokes.length > 0)
   const hasContent = strokes.length > 0 || typed !== ''
+  const blank = !typed.trim() && strokes.length === 0
 
   return (
     <div className={`relative overflow-hidden bg-white ${className}`} onClick={revealed ? () => q.toggleRes(idx) : undefined}>
@@ -277,7 +278,7 @@ function AnswerArea({ idx, q, className = '', big, onEnter }: { idx: number; q: 
           autoCapitalize="off" autoCorrect="off" autoComplete="off" spellCheck={false}
           lang={foreignAnswer ? w?.lang : 'ko'}
           placeholder={big ? '정답을 입력하세요' : ''}
-          className={`absolute inset-0 w-full h-full bg-transparent outline-none px-3 pr-9 text-ink placeholder:text-zinc-300 ${big ? 'text-2xl text-center' : 'text-base'}`}
+          className={`absolute inset-0 w-full h-full bg-transparent outline-none px-9 text-center text-ink placeholder:text-zinc-300 ${big ? 'text-2xl' : 'text-base'}`}
         />
       )}
       {!revealed && hasContent && (
@@ -295,7 +296,8 @@ function AnswerArea({ idx, q, className = '', big, onEnter }: { idx: number; q: 
           {typed.trim() && (
             <div className={`text-xs text-sub max-w-full truncate ${res === 'x' ? 'line-through' : ''}`}>{typed}</div>
           )}
-          <div className={`font-semibold leading-tight text-ink ${big ? 'text-3xl' : 'text-[15px]'}`}>
+          {blank && <div className={`text-sub ${big ? 'text-sm mb-1' : 'text-[11px]'}`}>빈칸</div>}
+          <div className={`font-semibold leading-tight ${blank ? 'text-zinc-400' : 'text-ink'} ${big ? 'text-3xl' : 'text-[15px]'}`}>
             {g && g.verdict === 'partial'
               ? g.parts.map((p, i) => (
                   <span key={i} className={p.ok ? '' : 'text-bad'}>{i ? ', ' : ''}{p.label}{p.ok ? '' : '(누락)'}</span>
@@ -304,23 +306,22 @@ function AnswerArea({ idx, q, className = '', big, onEnter }: { idx: number; q: 
           </div>
         </div>
       )}
-      {revealed && res === 'x' && (
-        <span className="absolute top-1.5 right-1.5 text-bad pointer-events-none">
-          <X size={17} strokeWidth={2} />
-        </span>
-      )}
-      {revealed && res === 'p' && (
-        <span className="absolute top-1.5 right-1.5 text-amber-500 pointer-events-none">
-          <Triangle size={15} strokeWidth={1.75} />
-        </span>
-      )}
-      {revealed && g && res !== 'o' && (
-        <button
-          className="absolute top-1 left-1 z-10 h-6 px-2 rounded-md border border-black/[0.08] bg-white shadow-xs text-[11px] font-medium text-ink hover:bg-zinc-50 transition-colors"
-          onClick={(e) => { e.stopPropagation(); q.setRes(idx, 'o') }}
-        >
-          {big ? '정답으로 인정' : '정답 인정'}
-        </button>
+      {revealed && (
+        <div className="absolute top-1 right-1 z-10 flex items-center gap-1">
+          {g && res !== 'o' && (
+            <button
+              className="h-6 px-2 rounded-md border border-black/[0.08] bg-white shadow-xs text-[11px] font-medium text-ink hover:bg-zinc-50 transition-colors"
+              onClick={(e) => { e.stopPropagation(); q.setRes(idx, 'o') }}
+            >
+              {big ? '정답으로 인정' : '인정'}
+            </button>
+          )}
+          <span className="w-6 h-6 inline-flex items-center justify-center pointer-events-none">
+            {res === 'o' && <Check size={16} strokeWidth={2.25} className="text-emerald-600" />}
+            {res === 'p' && <Triangle size={14} strokeWidth={1.75} className="text-amber-500" />}
+            {res === 'x' && <X size={16} strokeWidth={2.25} className={blank ? 'text-zinc-400' : 'text-bad'} />}
+          </span>
+        </div>
       )}
     </div>
   )

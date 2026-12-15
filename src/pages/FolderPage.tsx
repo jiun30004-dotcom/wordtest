@@ -23,7 +23,7 @@ export default function FolderPage({ id, go }: { id: number; go: (r: Route) => v
   const stars = words.filter((w) => w.starred)
   const run = async (list: typeof words, label: string, mode: Mode) => {
     if (!list.length) return alert('해당하는 단어가 없습니다.')
-    await startQuiz({ wordIds: list.map((w) => w.id!), title: `${folder.name} · ${label}`, mode })
+    await startQuiz({ wordIds: list.map((w) => w.id!), title: `${folder.name} · ${label}`, mode, back: { n: 'folder', id } })
     go({ n: 'quiz' })
   }
   const rename = async () => {

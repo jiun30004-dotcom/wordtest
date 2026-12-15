@@ -52,4 +52,6 @@ export interface QuizSession {
   finished: boolean
   ttsAuto: boolean
   startedAt: number
+  /** 시험을 시작한 화면 (결과·나가기 후 복귀용) */
+  back?: { n: 'folder' | 'set'; id: number }
 }

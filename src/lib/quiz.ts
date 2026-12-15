@@ -27,7 +27,7 @@ export function promptAnswer(it: QuizItem, w: Word | undefined, mode: Mode) {
     : { prompt: w.korean, answer: w.foreign, foreignAnswer: true }
 }
 
-export async function startQuiz(o: { wordIds: number[]; title: string; mode: Mode }) {
+export async function startQuiz(o: { wordIds: number[]; title: string; mode: Mode; back?: QuizSession['back'] }) {
   const st = await getSettings()
   const s: QuizSession = {
     id: crypto.randomUUID?.() ?? String(Date.now()),
@@ -44,6 +44,7 @@ export async function startQuiz(o: { wordIds: number[]; title: string; mode: Mod
     applied: false, finished: false,
     ttsAuto: st.ttsAuto,
     startedAt: Date.now(),
+    back: o.back,
   }
   await db.kv.put({ key: 'activeQuiz', value: s })
   localStorage.setItem('inQuiz', '1')

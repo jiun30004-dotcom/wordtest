@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import { Home as HomeIcon, RefreshCw, RotateCcw, Star } from 'lucide-react'
+import { ArrowLeft, Home as HomeIcon, RefreshCw, RotateCcw, Star } from 'lucide-react'
 import { db } from '../db'
-import { clearSession, isWrong, loadSession, startQuiz } from '../lib/quiz'
+import { clearSession, isWrong, loadSession, promptAnswer, startQuiz } from '../lib/quiz'
 import type { QuizSession, Word } from '../types'
 import { Btn, Header } from '../components/ui'
 import type { Route } from '../App'
@@ -26,32 +26,69 @@ export default function Result({ go }: { go: (r: Route) => void }) {
   const ok = done.length - wrong.length
   const starred = [...new Set(done.map(({ it }) => it.wordId))].filter((id) => words.get(id)?.starred)
   const wrongIds = wrong.map(({ it }) => it.wordId)
+  const pct = done.length ? Math.round((ok / done.length) * 100) : 0
+  const backLabel = s.back?.n === 'set' ? '세트로' : s.back?.n === 'folder' ? '폴더로' : '홈으로'
+  const leave = async () => { await clearSession(); go(s.back ?? { n: 'home' }) }
 
   const again = async (ids: number[], label: string) => {
     if (!ids.length) return
-    await startQuiz({ wordIds: ids, title: `${s.title.split(' · ')[0]} · ${label}`, mode: s.mode })
+    await startQuiz({ wordIds: ids, title: `${s.title.split(' · ')[0]} · ${label}`, mode: s.mode, back: s.back })
     go({ n: 'quiz' })
   }
 
   return (
     <>
-      <Header title="결과" sub={s.title} />
+      <Header title="결과" sub={s.title} onBack={leave} />
       <div className="max-w-4xl mx-auto px-5 sm:px-6 py-6 sm:py-8 space-y-6">
-        <div className="grid grid-cols-3 rounded-2xl border border-black/[0.06] bg-white shadow-sm divide-x divide-black/[0.06] text-center">
-          <div className="py-6">
-            <div className="text-3xl font-semibold tracking-tight text-ink tabular-nums">{ok}</div>
-            <div className="text-xs font-medium text-sub mt-1">정답</div>
-          </div>
-          <div className="py-6">
-            <div className="text-3xl font-semibold tracking-tight text-bad tabular-nums">{wrong.length}</div>
-            <div className="text-xs font-medium text-sub mt-1">오답</div>
-          </div>
-          <div className="py-6">
-            <div className="text-3xl font-semibold tracking-tight text-ink tabular-nums">{starred.length}</div>
-            <div className="text-xs font-medium text-sub mt-1 inline-flex items-center justify-center gap-1">
-              <Star size={12} strokeWidth={1.5} className="text-amber-500 fill-amber-500" />
-              <span>별표</span>
+        <div className="rounded-2xl border border-black/[0.06] bg-white shadow-sm overflow-hidden">
+          <div className="px-5 sm:px-6 pt-5 pb-4 border-b border-black/[0.06]">
+            <div className="flex items-baseline justify-between">
+              <span className="text-sm font-medium text-sub">정답률</span>
+              <span className="text-2xl font-semibold tracking-tight text-ink tabular-nums">{pct}%</span>
             </div>
+            <div className="mt-2.5 h-1.5 rounded-full bg-[#F1F3F5] overflow-hidden">
+              <div className="h-full rounded-full bg-ink transition-all" style={{ width: `${pct}%` }} />
+            </div>
+          </div>
+          <div className="grid grid-cols-3 divide-x divide-black/[0.06] text-center">
+            <div className="py-6">
+              <div className="text-3xl font-semibold tracking-tight text-ink tabular-nums">{ok}</div>
+              <div className="text-xs font-medium text-sub mt-1">정답</div>
+            </div>
+            <div className="py-6">
+              <div className="text-3xl font-semibold tracking-tight text-bad tabular-nums">{wrong.length}</div>
+              <div className="text-xs font-medium text-sub mt-1">오답</div>
+            </div>
+            <div className="py-6">
+              <div className="text-3xl font-semibold tracking-tight text-ink tabular-nums">{starred.length}</div>
+              <div className="text-xs font-medium text-sub mt-1 inline-flex items-center justify-center gap-1">
+                <Star size={12} strokeWidth={1.5} className="text-amber-500 fill-amber-500" />
+                <span>별표</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="space-y-2.5">
+          <Btn primary className="w-full h-auto py-3.5 px-5 rounded-xl" disabled={!wrongIds.length} onClick={() => again(wrongIds, '오답 재시험')}>
+            <RotateCcw size={16} strokeWidth={1.5} />
+            <span>틀린 단어만 다시 풀기 ({wrongIds.length})</span>
+          </Btn>
+          <div className="grid grid-cols-2 sm:grid-flow-col sm:auto-cols-fr gap-2.5">
+            {starred.length > 0 && (
+              <Btn className="col-span-2 sm:col-span-1 h-auto py-3 px-4 rounded-xl" onClick={() => again(starred, '별표 재시험')}>
+                <Star size={16} strokeWidth={1.5} className="text-amber-500" />
+                <span>별표 단어만 ({starred.length})</span>
+              </Btn>
+            )}
+            <Btn className="h-auto py-3 px-4 rounded-xl" onClick={() => again(s.baseIds, '다시')}>
+              <RefreshCw size={16} strokeWidth={1.5} />
+              <span>전체 다시 풀기</span>
+            </Btn>
+            <Btn className="h-auto py-3 px-4 rounded-xl" onClick={leave}>
+              {s.back ? <ArrowLeft size={16} strokeWidth={1.5} /> : <HomeIcon size={16} strokeWidth={1.5} />}
+              <span>{backLabel}</span>
+            </Btn>
           </div>
         </div>
 
@@ -61,10 +98,19 @@ export default function Result({ go }: { go: (r: Route) => void }) {
             <div className="rounded-2xl border border-black/[0.06] bg-white shadow-sm divide-y divide-black/[0.05]">
               {wrong.map(({ it, i }) => {
                 const w = words.get(it.wordId)
+                const mine = (s.typed[i] ?? '').trim()
+                const { foreignAnswer } = promptAnswer(it, w, s.mode)
                 return (
-                  <div key={i} className="flex items-center px-5 py-3.5 gap-4">
-                    <div className="flex-1 min-w-0 font-medium text-[15px] text-ink">{w?.foreign}</div>
-                    <div className="flex-1 min-w-0 text-[15px] text-zinc-600">{w?.korean}</div>
+                  <div key={i} className="flex items-center px-4 sm:px-5 py-3 gap-3 sm:gap-4">
+                    <div className="flex-1 min-w-0 sm:grid sm:grid-cols-2 sm:gap-x-4">
+                      <div className="font-medium text-[15px] text-ink break-words">{w?.foreign}</div>
+                      <div className="mt-0.5 sm:mt-0 text-[15px] text-zinc-600 break-words">{w?.korean}</div>
+                      {mine && (
+                        <div className={`mt-1 text-xs text-sub ${foreignAnswer ? 'sm:col-start-1' : 'sm:col-start-2'}`}>
+                          내 답 <span className="text-bad line-through decoration-bad/50">{mine}</span>
+                        </div>
+                      )}
+                    </div>
                     <span className="text-xs font-medium px-2 py-0.5 rounded-md bg-red-50 text-bad tabular-nums shrink-0">
                       오답 {w?.wrongCount ?? 0}
                     </span>
@@ -75,24 +121,6 @@ export default function Result({ go }: { go: (r: Route) => void }) {
           </section>
         )}
 
-        <div className="grid gap-2.5 sm:grid-cols-2">
-          <Btn primary className="h-auto py-3.5 px-5 rounded-xl" disabled={!wrongIds.length} onClick={() => again(wrongIds, '오답 재시험')}>
-            <RotateCcw size={16} strokeWidth={1.5} />
-            <span>틀린 단어만 다시 풀기 ({wrongIds.length})</span>
-          </Btn>
-          <Btn className="h-auto py-3.5 px-5 rounded-xl" disabled={!starred.length} onClick={() => again(starred, '별표 재시험')}>
-            <Star size={16} strokeWidth={1.5} className="text-amber-500" />
-            <span>별표 단어만 풀기 ({starred.length})</span>
-          </Btn>
-          <Btn className="h-auto py-3.5 px-5 rounded-xl" onClick={() => again(s.baseIds, '다시')}>
-            <RefreshCw size={16} strokeWidth={1.5} />
-            <span>전체 다시 풀기</span>
-          </Btn>
-          <Btn className="h-auto py-3.5 px-5 rounded-xl" onClick={async () => { await clearSession(); go({ n: 'home' }) }}>
-            <HomeIcon size={16} strokeWidth={1.5} />
-            <span>홈으로</span>
-          </Btn>
-        </div>
       </div>
     </>
   )
