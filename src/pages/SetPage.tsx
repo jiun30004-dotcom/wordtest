@@ -86,17 +86,17 @@ export default function SetPage({ id, go }: { id: number; go: (r: Route) => void
                   <div key={w.id} className={`flex ${showEx && w.example ? 'items-start' : 'items-center'} gap-2 pl-4 sm:pl-5 pr-2 py-3 min-h-[56px]`}>
                     <div className={`flex-1 min-w-0 sm:grid sm:grid-cols-2 ${showEx && w.example ? 'sm:items-start' : 'sm:items-center'}`}>
                       <div className="flex items-center gap-2 min-w-0 sm:pr-5">
-                        <span className="font-medium text-[15px] text-ink break-words min-w-0">{w.foreign}</span>
+                        <span className="font-medium text-[17px] text-ink break-words min-w-0">{w.foreign}</span>
                         {w.wrongCount > 0 && (
-                          <span className={`shrink-0 text-[11px] font-medium px-1.5 py-0.5 rounded-md tabular-nums ${isWeak(w) ? 'bg-red-50 text-bad' : 'bg-[#F1F3F5] text-sub'}`}>
+                          <span className={`shrink-0 text-[12px] font-medium px-1.5 py-0.5 rounded-md tabular-nums ${isWeak(w) ? 'bg-red-50 text-bad' : 'bg-[#F1F3F5] text-sub'}`}>
                             오답 {w.wrongCount}
                           </span>
                         )}
                       </div>
                       <div className="mt-0.5 sm:mt-0 min-w-0 sm:self-stretch sm:border-l sm:border-black/[0.06] sm:pl-5">
-                        <div className="text-[15px] text-zinc-500 sm:text-zinc-600 break-words">{w.korean}</div>
+                        <div className="text-[17px] text-zinc-500 sm:text-zinc-600 break-words">{w.korean}</div>
                         {showEx && w.example && (
-                          <div className="mt-1.5 text-[13px] leading-snug break-words">
+                          <div className="mt-1.5 text-[14px] leading-snug break-words">
                             <div className="text-zinc-600">{w.example}</div>
                             {w.exampleKo && <div className="text-zinc-400 mt-0.5">{w.exampleKo}</div>}
                           </div>

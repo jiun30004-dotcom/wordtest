@@ -72,7 +72,7 @@ export default function FolderPage({ id, go }: { id: number; go: (r: Route) => v
 
         <section>
           <div className="flex items-center justify-between mb-4">
-            <h2 className="text-[15px] font-semibold tracking-tight text-ink">
+            <h2 className="text-[17px] font-semibold tracking-tight text-ink">
               세트 <span className="text-sub font-normal ml-1 tabular-nums">{sets.length}</span>
             </h2>
             <div className="flex items-center gap-2">
@@ -103,7 +103,7 @@ export default function FolderPage({ id, go }: { id: number; go: (r: Route) => v
                     onClick={() => go({ n: 'set', id: s.id! })}
                   >
                     <div className="min-w-0 flex-1">
-                      <div className="font-semibold text-[15px] tracking-tight text-ink truncate">{s.name}</div>
+                      <div className="font-semibold text-[17px] tracking-tight text-ink truncate">{s.name}</div>
                       <div className="mt-1 flex items-center gap-2.5 text-xs text-sub tabular-nums">
                         <span>단어 <b className="font-medium text-ink">{ws.length}</b></span>
                         <span className="text-zinc-300">·</span>

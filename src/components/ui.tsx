@@ -23,7 +23,7 @@ export function Btn({ children, onClick, primary, ghost, danger, disabled, small
       onClick={onClick}
       onPointerUp={blurOnPointer}
       className={`inline-flex items-center justify-center gap-1.5 border font-medium whitespace-nowrap transition-all duration-150 disabled:opacity-40 disabled:pointer-events-none ${
-        small ? 'px-3 h-9 text-sm rounded-lg' : 'px-4 h-11 text-[15px] rounded-xl'
+        small ? 'px-3 h-9 text-sm rounded-lg' : 'px-4 h-11 text-[17px] rounded-xl'
       } ${variant} ${className}`}
     >
       {children}
@@ -44,7 +44,7 @@ export function Seg<T extends string>({ value, options, onChange, small, disable
             onClick={() => onChange(o.v)}
             onPointerUp={blurOnPointer}
             className={`inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-all duration-150 ${
-              small ? 'px-2.5 h-7 text-xs rounded-md' : 'px-3.5 h-8 text-sm rounded-lg'
+              small ? 'px-2 sm:px-3 h-8 text-[13px] sm:text-sm rounded-md' : 'px-4 h-9 text-base rounded-lg'
             } ${active ? 'bg-white text-accent-ink font-medium shadow-xs' : 'text-sub hover:text-ink'}`}
           >
             {o.label}
@@ -55,13 +55,13 @@ export function Seg<T extends string>({ value, options, onChange, small, disable
   )
 }
 
-export function Toggle({ on, onChange, label, small }: { on: boolean; onChange: (v: boolean) => void; label: string; small?: boolean }) {
+export function Toggle({ on, onChange, label, shortLabel, small }: { on: boolean; onChange: (v: boolean) => void; label: string; shortLabel?: string; small?: boolean }) {
   return (
     <button
       onClick={() => onChange(!on)}
       onPointerUp={blurOnPointer}
       className={`inline-flex items-center gap-2 border font-medium whitespace-nowrap transition-all duration-150 ${
-        small ? 'px-3 h-8 text-xs rounded-lg' : 'px-3.5 h-10 text-sm rounded-xl'
+        small ? 'px-2.5 sm:px-3 h-8 sm:h-9 text-[13px] sm:text-sm rounded-lg' : 'px-4 h-11 text-base rounded-xl'
       } ${
         on
           ? 'bg-accent-soft text-accent-ink border-accent-brand/40 hover:bg-[#E3E7FF]'
@@ -69,7 +69,7 @@ export function Toggle({ on, onChange, label, small }: { on: boolean; onChange: 
       }`}
     >
       <span className={`w-1.5 h-1.5 rounded-full transition-colors ${on ? 'bg-accent' : 'bg-zinc-300'}`} />
-      {label}
+      {shortLabel ? <><span className="sm:hidden">{shortLabel}</span><span className="hidden sm:inline">{label}</span></> : label}
     </button>
   )
 }
@@ -118,7 +118,7 @@ export function Header({ title, onBack, right, sub }: { title: string; onBack?: 
           </button>
         )}
         <div className="min-w-0">
-          <div className="font-semibold text-[16px] tracking-tight text-ink truncate">{title}</div>
+          <div className="font-semibold text-[18px] tracking-tight text-ink truncate">{title}</div>
           {sub && <div className="text-xs text-sub truncate mt-0.5 flex items-center gap-1.5">{sub}</div>}
         </div>
         <div className="ml-auto flex items-center gap-1 shrink-0">{right}</div>

@@ -103,8 +103,8 @@ export default function Result({ go }: { go: (r: Route) => void }) {
                 return (
                   <div key={i} className="flex items-center px-4 sm:px-5 py-3 gap-3 sm:gap-4">
                     <div className="flex-1 min-w-0 sm:grid sm:grid-cols-2 sm:gap-x-4">
-                      <div className="font-medium text-[15px] text-ink break-words">{w?.foreign}</div>
-                      <div className="mt-0.5 sm:mt-0 text-[15px] text-zinc-600 break-words">{w?.korean}</div>
+                      <div className="font-medium text-[17px] text-ink break-words">{w?.foreign}</div>
+                      <div className="mt-0.5 sm:mt-0 text-[17px] text-zinc-600 break-words">{w?.korean}</div>
                       {mine && (
                         <div className={`mt-1 text-xs text-sub ${foreignAnswer ? 'sm:col-start-1' : 'sm:col-start-2'}`}>
                           내 답 <span className="text-bad line-through decoration-bad/50">{mine}</span>

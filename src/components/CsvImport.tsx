@@ -1,32 +1,47 @@
 import { useState } from 'react'
 import { db } from '../db'
 import { parseCsv, readCsvFile, type CsvRow } from '../lib/csv'
+
+interface FileResult { name: string; base: string; rows: CsvRow[]; error?: string }
+
+/** 파일 하나면 그 이름, 여러 개면 공통 앞부분(예: 01-01.몸, 01-02.얼굴 → 01), 없으면 기본값 */
+function defaultFolderName(bases: string[]): string {
+  if (bases.length === 1) return bases[0]
+  let p = bases[0] ?? ''
+  for (const b of bases) while (!b.startsWith(p)) p = p.slice(0, -1)
+  // 단어 중간에서 잘리지 않게 마지막 구분자(공백 . _ - ·)까지만 사용
+  if (!bases.every((b) => b === p || /[\s._\-·]/.test(b[p.length] ?? ''))) p = p.replace(/[^\s._\-·]*$/, '')
+  p = p.replace(/[\s._\-·]+$/, '')
+  return p.length >= 2 ? p : '가져온 단어'
+}
 import type { Folder, Lang } from '../types'
 import { Btn, Field, Modal, Seg, inputCls } from './ui'
 
 export default function CsvImport({ folders, presetFolderId, defaultLang, onClose, onDone }: {
   folders: Folder[]; presetFolderId?: number; defaultLang: Lang; onClose: () => void; onDone: (folderId: number) => void
 }) {
-  const [rows, setRows] = useState<CsvRow[]>([])
-  const [fileName, setFileName] = useState('')
-  const [err, setErr] = useState('')
+  const [files, setFiles] = useState<FileResult[]>([])
   const [target, setTarget] = useState<string>(presetFolderId ? String(presetFolderId) : 'new')
   const [newName, setNewName] = useState('')
   const [lang, setLang] = useState<Lang>(defaultLang)
   const [busy, setBusy] = useState(false)
 
-  const base = fileName.replace(/\.[^.]+$/, '') || '가져온 단어'
+  // 파일마다 세트 하나 (unit 열이 있으면 그 값으로 나눔). 같은 이름 세트는 합침
+  const ok = files.filter((f) => f.rows.length)
+  const rows = ok.flatMap((f) => f.rows.map((r) => ({ ...r, setName: r.unit || f.base })))
   const units = new Map<string, number>()
+  rows.forEach((r) => units.set(r.setName, (units.get(r.setName) ?? 0) + 1))
   const exCount = rows.filter((r) => r.example).length
-  rows.forEach((r) => units.set(r.unit || base, (units.get(r.unit || base) ?? 0) + 1))
 
-  const pick = async (f?: File) => {
-    if (!f) return
-    setFileName(f.name)
-    const { rows, error } = parseCsv(await readCsvFile(f))
-    setRows(rows)
-    setErr(error ?? '')
-    if (!newName) setNewName(f.name.replace(/\.[^.]+$/, ''))
+  const pick = async (list: FileList | null) => {
+    if (!list?.length) return
+    const res = await Promise.all([...list].map(async (f): Promise<FileResult> => {
+      const { rows, error } = parseCsv(await readCsvFile(f))
+      return { name: f.name, base: f.name.replace(/\.[^.]+$/, '') || '가져온 단어', rows, error }
+    }))
+    res.sort((a, b) => a.name.localeCompare(b.name, 'ko', { numeric: true }))
+    setFiles(res)
+    if (!newName) setNewName(defaultFolderName(res.map((f) => f.base)))
   }
 
   const run = async () => {
@@ -34,12 +49,12 @@ export default function CsvImport({ folders, presetFolderId, defaultLang, onClos
     const now = Date.now()
     let folderId: number
     let fl: Lang = lang
-    if (target === 'new') folderId = await db.folders.add({ name: newName.trim() || base, lang, createdAt: now })
+    if (target === 'new') folderId = await db.folders.add({ name: newName.trim() || '가져온 단어', lang, createdAt: now })
     else { folderId = Number(target); fl = folders.find((f) => f.id === folderId)!.lang }
     const setIds = new Map<string, number>()
     for (const name of units.keys()) setIds.set(name, await db.sets.add({ folderId, name, createdAt: now }))
     await db.words.bulkAdd(rows.map((r, k) => ({
-      setId: setIds.get(r.unit || base)!, folderId, lang: fl, foreign: r.foreign, korean: r.korean,
+      setId: setIds.get(r.setName)!, folderId, lang: fl, foreign: r.foreign, korean: r.korean,
       ...(r.example ? { example: r.example } : {}), ...(r.exampleKo ? { exampleKo: r.exampleKo } : {}),
       starred: 0 as const, wrongCount: 0, correctCount: 0, createdAt: now + k,
     })))
@@ -50,26 +65,33 @@ export default function CsvImport({ folders, presetFolderId, defaultLang, onClos
   return (
     <Modal title="CSV 업로드" onClose={onClose}>
       <p className="text-xs text-sub mb-4 leading-relaxed">
-        필수 컬럼 <b className="text-ink font-medium">foreign</b>(외국어), <b className="text-ink font-medium">korean</b>(뜻). 선택 컬럼 <b className="text-ink font-medium">unit</b>(세트명)이 있으면 여러 세트로 자동 분할되고, <b className="text-ink font-medium">example</b>(예문)·<b className="text-ink font-medium">example_ko</b>(예문 해석)는 단어와 함께 저장됩니다. 헤더 없이 <i>단어, 뜻, 예문, 예문 해석</i> 순서여도 됩니다.
+        여러 파일을 한 번에 고르면 파일마다 세트가 하나씩 만들어집니다. 필수 컬럼 <b className="text-ink font-medium">foreign</b>(외국어), <b className="text-ink font-medium">korean</b>(뜻). 선택 컬럼 <b className="text-ink font-medium">unit</b>(세트명)이 있으면 여러 세트로 자동 분할되고, <b className="text-ink font-medium">example</b>(예문)·<b className="text-ink font-medium">example_ko</b>(예문 해석)는 단어와 함께 저장됩니다. 헤더 없이 <i>단어, 뜻, 예문, 예문 해석</i> 순서여도 됩니다.
       </p>
       <input
         type="file"
         accept=".csv,.tsv,.txt,text/csv"
-        onChange={(e) => pick(e.target.files?.[0])}
+        multiple
+        onChange={(e) => pick(e.target.files)}
         className="block w-full text-sm text-sub mb-4 file:mr-3 file:h-10 file:px-4 file:rounded-xl file:border file:border-black/[0.08] file:bg-white file:text-ink file:font-medium file:shadow-sm hover:file:bg-zinc-50 file:transition-colors file:cursor-pointer"
       />
-      {err && <div className="text-bad text-sm mb-3">{err}</div>}
+      {files.some((f) => f.error) && (
+        <ul className="text-bad text-sm mb-3 space-y-0.5">
+          {files.filter((f) => f.error).map((f) => <li key={f.name}>{f.name}: {f.error}</li>)}
+        </ul>
+      )}
       {rows.length > 0 && (
         <>
           <div className="rounded-xl bg-[#F1F3F5] p-3.5 text-sm text-ink mb-4">
-            <div className="font-medium tabular-nums">단어 {rows.length}개 · 세트 {units.size}개{exCount > 0 && ` · 예문 ${exCount}개`}</div>
+            <div className="font-medium tabular-nums">
+              {ok.length > 1 && `파일 ${ok.length}개 · `}단어 {rows.length}개 · 세트 {units.size}개{exCount > 0 && ` · 예문 ${exCount}개`}
+            </div>
             <ul className="mt-2 space-y-0.5 text-xs">
               {rows.slice(0, 3).map((r, k) => (
                 <li key={k} className="truncate"><b className="font-medium">{r.foreign}</b> <span className="text-sub">— {r.korean}</span></li>
               ))}
             </ul>
             <div className="mt-2.5 text-xs font-medium text-sub">세트</div>
-            <ul className="mt-1 text-sub text-xs max-h-24 overflow-auto space-y-0.5 tabular-nums">
+            <ul className="mt-1 text-sub text-xs max-h-32 overflow-auto space-y-0.5 tabular-nums">
               {[...units].map(([n, c]) => <li key={n}>{n} ({c})</li>)}
             </ul>
           </div>

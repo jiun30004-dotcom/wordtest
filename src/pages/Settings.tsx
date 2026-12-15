@@ -7,7 +7,7 @@ import type { Route } from '../App'
 
 const Row = ({ title, desc, children }: { title: string; desc?: string; children: React.ReactNode }) => (
   <div className="py-5">
-    <div className="font-medium text-[15px] text-ink">{title}</div>
+    <div className="font-medium text-[17px] text-ink">{title}</div>
     {desc && <div className="text-xs text-sub mt-1 mb-3 leading-relaxed">{desc}</div>}
     <div className="mt-2.5">{children}</div>
   </div>

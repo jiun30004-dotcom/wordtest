@@ -97,13 +97,13 @@ export default function Home({ go }: { go: (r: Route) => void }) {
                   className="group text-left rounded-2xl border border-black/[0.06] bg-white shadow-sm p-5 transition-all duration-150 hover:bg-zinc-50/70 hover:border-black/[0.1] hover:shadow active:scale-[0.995]"
                 >
                   <div className="flex items-center gap-2.5">
-                    <span className="text-[11px] font-semibold tracking-wider px-2 py-0.5 rounded-md bg-accent-soft text-accent-ink shrink-0">
+                    <span className="text-[12px] font-semibold tracking-wider px-2 py-0.5 rounded-md bg-accent-soft text-accent-ink shrink-0">
                       {f.lang.toUpperCase()}
                     </span>
-                    <span className="font-semibold text-[16px] tracking-tight text-ink truncate">{f.name}</span>
+                    <span className="font-semibold text-[18px] tracking-tight text-ink truncate">{f.name}</span>
                     <ChevronRight size={16} strokeWidth={1.5} className="ml-auto text-zinc-300 group-hover:text-sub transition-colors shrink-0" />
                   </div>
-                  <div className="mt-4 pt-3.5 border-t border-black/[0.04] flex items-center gap-5 text-[13px] text-sub tabular-nums">
+                  <div className="mt-4 pt-3.5 border-t border-black/[0.04] flex items-center gap-5 text-[14px] text-sub tabular-nums">
                     <span>세트 <b className="font-semibold text-ink ml-0.5">{st.sets}</b></span>
                     <span>단어 <b className="font-semibold text-ink ml-0.5">{st.words}</b></span>
                     <span className="inline-flex items-center gap-1">
