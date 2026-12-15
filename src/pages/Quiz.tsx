@@ -208,8 +208,8 @@ export default function Quiz({ go }: { go: (r: Route) => void }) {
             {doneCount} / {s.items.length}
           </div>
         </div>
-        <div className="h-[2px] bg-black/[0.05]">
-          <div className="h-[2px] bg-ink transition-all duration-300" style={{ width: `${pct}%` }} />
+        <div className="h-[3px] bg-accent-soft">
+          <div className="h-[3px] bg-accent-brand transition-all duration-300" style={{ width: `${pct}%` }} />
         </div>
         <div className="flex items-center gap-2 px-4 py-2.5 border-b border-black/[0.06] overflow-x-auto no-scrollbar">
           <Seg
@@ -293,8 +293,11 @@ function AnswerArea({ idx, q, className = '', big, onEnter }: { idx: number; q: 
       )}
       {revealed && (
         <div className="absolute inset-0 flex flex-col items-center justify-center px-2 text-center pointer-events-none">
-          {typed.trim() && (
-            <div className={`text-xs text-sub max-w-full truncate ${res === 'x' ? 'line-through' : ''}`}>{typed}</div>
+          {typed.trim() && typed.trim() !== answer.trim() && (
+            <div className={`text-sub max-w-full truncate ${big ? 'text-sm mb-1' : 'text-xs'}`}>
+              {big && <span className="mr-1 text-zinc-400">내 답</span>}
+              <span className={res === 'x' ? 'line-through' : ''}>{typed}</span>
+            </div>
           )}
           {blank && <div className={`text-sub ${big ? 'text-sm mb-1' : 'text-[11px]'}`}>빈칸</div>}
           <div className={`font-semibold leading-tight ${blank ? 'text-zinc-400' : 'text-ink'} ${big ? 'text-3xl' : 'text-[15px]'}`}>
@@ -481,7 +484,7 @@ function Focus({ q }: { q: Q }) {
         <div className="shrink-0 flex flex-col items-center gap-3.5 py-2">
           <div className="flex gap-2.5">
             <button
-              className="h-13 py-3 px-6 rounded-xl bg-ink text-white text-[15px] font-medium shadow-sm hover:bg-zinc-800 active:bg-zinc-700 inline-flex items-center gap-2 transition-all"
+              className="h-13 py-3 px-6 rounded-xl bg-accent text-white text-[15px] font-medium shadow-sm hover:bg-accent-hover active:bg-accent-press inline-flex items-center gap-2 transition-all"
               onClick={() => q.say(w)}
             >
               <Volume2 size={18} strokeWidth={1.5} />
@@ -494,12 +497,6 @@ function Focus({ q }: { q: Q }) {
               0.7x 느리게
             </button>
           </div>
-          <div className="flex flex-wrap items-center justify-center gap-2">
-            <Toggle small on={s.ttsAuto} onChange={(v) => { q.patch({ ttsAuto: v }); saveSettings({ ttsAuto: v }) }} label="발음 자동 재생" />
-            {w?.lang === 'en' && (
-              <Seg small value={q.settings.enVoice} onChange={(v) => saveSettings({ enVoice: v })} options={[{ v: 'en-GB', label: 'en-GB' }, { v: 'en-US', label: 'en-US' }]} />
-            )}
-          </div>
           {revealed && <div className="text-sm text-sub">{w?.korean}</div>}
         </div>
       ) : (
@@ -509,12 +506,20 @@ function Focus({ q }: { q: Q }) {
         </div>
       )}
 
+      {tts && (
+        <div className="shrink-0 -mb-2 flex flex-wrap items-center justify-end gap-2">
+          {w?.lang === 'en' && (
+            <Seg small value={q.settings.enVoice} onChange={(v) => saveSettings({ enVoice: v })} options={[{ v: 'en-GB', label: 'en-GB' }, { v: 'en-US', label: 'en-US' }]} />
+          )}
+          <Toggle small on={s.ttsAuto} onChange={(v) => { q.patch({ ttsAuto: v }); saveSettings({ ttsAuto: v }) }} label="발음 자동 재생" />
+        </div>
+      )}
       <AnswerArea idx={i} q={q} big className="flex-1 min-h-[160px] rounded-2xl border border-black/[0.06] shadow-sm" onEnter={enter} />
 
       {revealed && w?.example && (
-        <div className="shrink-0 text-center text-sm leading-snug px-2">
-          <div className="text-zinc-600">{w.example}</div>
-          {w.exampleKo && <div className="text-zinc-400 mt-0.5">{w.exampleKo}</div>}
+        <div className="shrink-0 text-center leading-snug px-2">
+          <div className="text-lg sm:text-xl text-zinc-700">{w.example}</div>
+          {w.exampleKo && <div className="text-[15px] sm:text-base text-zinc-400 mt-1">{w.exampleKo}</div>}
         </div>
       )}
 

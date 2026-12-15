@@ -42,16 +42,19 @@ export default function Home({ go }: { go: (r: Route) => void }) {
       />
       <div className="max-w-4xl mx-auto px-5 sm:px-6 py-6 sm:py-8 space-y-6">
         {active && !active.finished && (
-          <div className="flex flex-wrap items-center gap-x-3.5 gap-y-3 rounded-2xl bg-white border border-black/[0.06] shadow-sm p-4 sm:p-5">
-            <div className="hidden sm:flex w-10 h-10 rounded-xl bg-[#F1F3F5] items-center justify-center text-ink shrink-0">
+          <div className="flex flex-wrap items-center gap-x-3.5 gap-y-3 rounded-2xl bg-accent-soft border border-accent-brand/20 p-4 sm:p-5">
+            <div className="hidden sm:flex w-10 h-10 rounded-xl bg-white items-center justify-center text-accent shrink-0">
               <Play size={17} strokeWidth={1.5} />
             </div>
             <div className="min-w-[12rem] flex-1">
-              <div className="text-xs text-sub whitespace-nowrap">풀던 시험 · <span className="tabular-nums">{Object.keys(active.rev).length} / {active.items.length}</span> 확인함</div>
-              <div className="text-sm font-semibold text-ink truncate mt-0.5">{active.title}</div>
+              <div className="text-xs text-accent-ink/80 whitespace-nowrap">풀던 시험 · <span className="tabular-nums">{Object.keys(active.rev).length} / {active.items.length}</span> 확인함</div>
+              <div className="text-sm font-semibold text-accent-ink truncate mt-0.5">{active.title}</div>
+              <div className="mt-2.5 h-1.5 rounded-full bg-white overflow-hidden">
+                <div className="h-full rounded-full bg-accent-brand" style={{ width: `${(Object.keys(active.rev).length / active.items.length) * 100}%` }} />
+              </div>
             </div>
             <div className="ml-auto flex items-center gap-1.5 shrink-0">
-              <Btn small ghost onClick={() => { if (confirm('풀던 시험 기록을 삭제할까요? 되돌릴 수 없습니다.')) clearSession() }}>삭제</Btn>
+              <Btn small ghost className="text-accent-ink/70" onClick={() => { if (confirm('풀던 시험 기록을 삭제할까요? 되돌릴 수 없습니다.')) clearSession() }}>삭제</Btn>
               <Btn small primary onClick={() => { localStorage.setItem('inQuiz', '1'); go({ n: 'quiz' }) }}>이어서</Btn>
             </div>
           </div>
@@ -94,7 +97,7 @@ export default function Home({ go }: { go: (r: Route) => void }) {
                   className="group text-left rounded-2xl border border-black/[0.06] bg-white shadow-sm p-5 transition-all duration-150 hover:bg-zinc-50/70 hover:border-black/[0.1] hover:shadow active:scale-[0.995]"
                 >
                   <div className="flex items-center gap-2.5">
-                    <span className="text-[11px] font-semibold tracking-wider px-2 py-0.5 rounded-md bg-[#F1F3F5] text-sub shrink-0">
+                    <span className="text-[11px] font-semibold tracking-wider px-2 py-0.5 rounded-md bg-accent-soft text-accent-ink shrink-0">
                       {f.lang.toUpperCase()}
                     </span>
                     <span className="font-semibold text-[16px] tracking-tight text-ink truncate">{f.name}</span>

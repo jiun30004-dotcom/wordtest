@@ -83,8 +83,8 @@ export default function SetPage({ id, go }: { id: number; go: (r: Route) => void
                 editing === w.id ? (
                   <EditRow key={w.id} w={w} onDone={() => setEditing(null)} />
                 ) : (
-                  <div key={w.id} className="flex items-start gap-2 pl-4 sm:pl-5 pr-2 py-3 min-h-[56px]">
-                    <div className="flex-1 min-w-0 sm:grid sm:grid-cols-2 sm:items-start">
+                  <div key={w.id} className={`flex ${showEx && w.example ? 'items-start' : 'items-center'} gap-2 pl-4 sm:pl-5 pr-2 py-3 min-h-[56px]`}>
+                    <div className={`flex-1 min-w-0 sm:grid sm:grid-cols-2 ${showEx && w.example ? 'sm:items-start' : 'sm:items-center'}`}>
                       <div className="flex items-center gap-2 min-w-0 sm:pr-5">
                         <span className="font-medium text-[15px] text-ink break-words min-w-0">{w.foreign}</span>
                         {w.wrongCount > 0 && (
@@ -103,7 +103,7 @@ export default function SetPage({ id, go }: { id: number; go: (r: Route) => void
                         )}
                       </div>
                     </div>
-                    <div className="flex items-center shrink-0 -my-1">
+                    <div className={`flex items-center shrink-0 ${showEx && w.example ? '-my-1' : ''}`}>
                       <button
                         className="w-8 h-8 rounded-lg inline-flex items-center justify-center hover:bg-black/[0.04] transition-colors"
                         title="별표"
@@ -180,7 +180,7 @@ function QuickAdd({ set, lang }: { set: { id?: number; folderId: number }; lang:
     setF(''); setK(''); fr.current?.focus()
   }
   return (
-    <div className="rounded-2xl border border-dashed border-black/[0.12] bg-white/70 p-2.5 flex items-center gap-2 transition-colors focus-within:border-ink/30 focus-within:bg-white">
+    <div className="rounded-2xl border border-dashed border-black/[0.12] bg-white/70 p-2.5 flex items-center gap-2 transition-colors focus-within:border-accent-brand focus-within:bg-white">
       <input
         ref={fr}
         className="flex-1 min-w-0 h-10 px-3.5 rounded-xl bg-[#F1F3F5]/80 text-sm text-ink placeholder:text-zinc-400 focus:bg-[#F1F3F5] transition-colors"

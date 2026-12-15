@@ -10,6 +10,15 @@ export default {
         sub: '#71717A',
         ink: '#18181B',
         bad: '#DC2626',
+        // 포인트 색 (페리윙클). brand=표시용, DEFAULT=글자 있는 버튼(흰 글자 대비 4.6:1)
+        accent: {
+          DEFAULT: '#5468E8',
+          hover: '#4659DB',
+          press: '#3B4BC4',
+          brand: '#7E8FFF',
+          soft: '#EEF0FF',
+          ink: '#3B4BC4',
+        },
       },
       boxShadow: {
         xs: '0 1px 2px rgba(0, 0, 0, 0.06), 0 0 0 1px rgba(0, 0, 0, 0.03)',

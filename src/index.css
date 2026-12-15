@@ -22,7 +22,7 @@ button:focus, input:focus, textarea:focus, select:focus, [tabindex]:focus {
 }
 button:focus-visible, [tabindex]:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 2px #F7F8FA, 0 0 0 4px rgba(24, 24, 27, 0.22);
+  box-shadow: 0 0 0 2px #F7F8FA, 0 0 0 4px rgba(84, 104, 232, 0.45);
 }
 .safe-t { padding-top: env(safe-area-inset-top); }
 .safe-b { padding-bottom: env(safe-area-inset-bottom); }

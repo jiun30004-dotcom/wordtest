@@ -1,11 +1,14 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { ChevronLeft, X } from 'lucide-react'
 
+/** 마우스·터치로 누른 버튼은 포커스를 풀어 포커스 테두리와 Enter 키 중복 실행을 막음 */
+const blurOnPointer = (e: React.PointerEvent<HTMLButtonElement>) => e.currentTarget.blur()
+
 export function Btn({ children, onClick, primary, ghost, danger, disabled, small, className = '', title }: {
   children: ReactNode; onClick?: () => void; primary?: boolean; ghost?: boolean; danger?: boolean; disabled?: boolean; small?: boolean; className?: string; title?: string
 }) {
   const variant = primary
-    ? 'bg-ink border-ink text-white shadow-sm hover:bg-zinc-800 active:bg-zinc-700'
+    ? 'bg-accent border-accent text-white shadow-sm hover:bg-accent-hover hover:border-accent-hover active:bg-accent-press'
     : ghost
       ? danger
         ? 'bg-transparent border-transparent text-sub hover:text-bad hover:bg-red-50/80 active:bg-red-100/70'
@@ -18,6 +21,7 @@ export function Btn({ children, onClick, primary, ghost, danger, disabled, small
       title={title}
       disabled={disabled}
       onClick={onClick}
+      onPointerUp={blurOnPointer}
       className={`inline-flex items-center justify-center gap-1.5 border font-medium whitespace-nowrap transition-all duration-150 disabled:opacity-40 disabled:pointer-events-none ${
         small ? 'px-3 h-9 text-sm rounded-lg' : 'px-4 h-11 text-[15px] rounded-xl'
       } ${variant} ${className}`}
@@ -38,9 +42,10 @@ export function Seg<T extends string>({ value, options, onChange, small, disable
           <button
             key={o.v}
             onClick={() => onChange(o.v)}
+            onPointerUp={blurOnPointer}
             className={`inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-all duration-150 ${
               small ? 'px-2.5 h-7 text-xs rounded-md' : 'px-3.5 h-8 text-sm rounded-lg'
-            } ${active ? 'bg-white text-ink font-medium shadow-xs' : 'text-sub hover:text-ink'}`}
+            } ${active ? 'bg-white text-accent-ink font-medium shadow-xs' : 'text-sub hover:text-ink'}`}
           >
             {o.label}
           </button>
@@ -54,15 +59,16 @@ export function Toggle({ on, onChange, label, small }: { on: boolean; onChange: 
   return (
     <button
       onClick={() => onChange(!on)}
+      onPointerUp={blurOnPointer}
       className={`inline-flex items-center gap-2 border font-medium whitespace-nowrap transition-all duration-150 ${
         small ? 'px-3 h-8 text-xs rounded-lg' : 'px-3.5 h-10 text-sm rounded-xl'
       } ${
         on
-          ? 'bg-ink text-white border-ink shadow-xs hover:bg-zinc-800'
+          ? 'bg-accent-soft text-accent-ink border-accent-brand/40 hover:bg-[#E3E7FF]'
           : 'bg-white text-sub border-black/[0.06] shadow-sm hover:text-ink hover:bg-zinc-50'
       }`}
     >
-      <span className={`w-1.5 h-1.5 rounded-full transition-colors ${on ? 'bg-white' : 'bg-zinc-300'}`} />
+      <span className={`w-1.5 h-1.5 rounded-full transition-colors ${on ? 'bg-accent' : 'bg-zinc-300'}`} />
       {label}
     </button>
   )
@@ -96,7 +102,7 @@ export function Field({ label, children }: { label: string; children: ReactNode 
     </label>
   )
 }
-export const inputCls = 'w-full h-11 rounded-xl border border-black/[0.08] px-3.5 bg-white text-ink placeholder:text-zinc-400 transition-all focus:border-ink/40 focus:ring-2 focus:ring-ink/10'
+export const inputCls = 'w-full h-11 rounded-xl border border-black/[0.08] px-3.5 bg-white text-ink placeholder:text-zinc-400 transition-all focus:border-accent-brand focus:ring-2 focus:ring-accent-brand/20'
 
 export function Header({ title, onBack, right, sub }: { title: string; onBack?: () => void; right?: ReactNode; sub?: ReactNode }) {
   return (

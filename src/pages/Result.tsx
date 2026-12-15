@@ -47,7 +47,7 @@ export default function Result({ go }: { go: (r: Route) => void }) {
               <span className="text-2xl font-semibold tracking-tight text-ink tabular-nums">{pct}%</span>
             </div>
             <div className="mt-2.5 h-1.5 rounded-full bg-[#F1F3F5] overflow-hidden">
-              <div className="h-full rounded-full bg-ink transition-all" style={{ width: `${pct}%` }} />
+              <div className="h-full rounded-full bg-accent-brand transition-all" style={{ width: `${pct}%` }} />
             </div>
           </div>
           <div className="grid grid-cols-3 divide-x divide-black/[0.06] text-center">
