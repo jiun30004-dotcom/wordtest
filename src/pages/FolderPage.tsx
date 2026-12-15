@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { AlertCircle, Pencil, Play, Plus, Star, Trash2, Upload } from 'lucide-react'
-import { db, deleteFolder, deleteSet, isWeak } from '../db'
+import { Pencil, Plus, Star, Trash2, Upload } from 'lucide-react'
+import { db, deleteFolder, deleteSet } from '../db'
 import { startQuiz } from '../lib/quiz'
 import type { Mode } from '../types'
-import { Btn, Field, Header, Modal, Seg, inputCls } from '../components/ui'
+import { Btn, Field, Header, Modal, inputCls } from '../components/ui'
+import TestLauncher from '../components/TestLauncher'
 import CsvImport from '../components/CsvImport'
 import type { Route } from '../App'
 
@@ -12,7 +13,6 @@ export default function FolderPage({ id, go }: { id: number; go: (r: Route) => v
   const folder = useLiveQuery(() => db.folders.get(id), [id])
   const sets = useLiveQuery(() => db.sets.where('folderId').equals(id).toArray(), [id]) ?? []
   const words = useLiveQuery(() => db.words.where('folderId').equals(id).toArray(), [id]) ?? []
-  const [mode, setMode] = useState<Mode>('sheet')
   const [addSet, setAddSet] = useState(false)
   const [csv, setCsv] = useState(false)
   const [setName, setSetName] = useState('')
@@ -21,8 +21,7 @@ export default function FolderPage({ id, go }: { id: number; go: (r: Route) => v
   if (!folder) return <Header title="…" onBack={() => go({ n: 'home' })} />
 
   const stars = words.filter((w) => w.starred)
-  const weak = words.filter(isWeak)
-  const run = async (list: typeof words, label: string) => {
+  const run = async (list: typeof words, label: string, mode: Mode) => {
     if (!list.length) return alert('해당하는 단어가 없습니다.')
     await startQuiz({ wordIds: list.map((w) => w.id!), title: `${folder.name} · ${label}`, mode })
     go({ n: 'quiz' })
@@ -69,44 +68,7 @@ export default function FolderPage({ id, go }: { id: number; go: (r: Route) => v
       />
 
       <div className="max-w-4xl mx-auto px-5 sm:px-6 py-6 sm:py-8 space-y-8">
-        <section className="rounded-2xl border border-black/[0.06] bg-white shadow-sm p-5 sm:p-6">
-          <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
-            <span className="text-sm font-medium text-sub">시험 모드</span>
-            <Seg
-              value={mode}
-              onChange={setMode}
-              options={[
-                { v: 'sheet', label: '시험지' },
-                { v: 'focus', label: '집중 쓰기' },
-                { v: 'tts', label: 'TTS 받아쓰기' },
-              ]}
-            />
-          </div>
-          <div className="grid gap-3 sm:grid-cols-3">
-            <Btn primary className="h-auto py-3.5 px-5 rounded-xl justify-between" onClick={() => run(words, '전체 시험')}>
-              <span className="inline-flex items-center gap-2">
-                <Play size={16} strokeWidth={1.5} />
-                <span>폴더 전체 시험</span>
-              </span>
-              <span className="text-xs px-2 py-0.5 rounded-md bg-white/15 text-white/90 tabular-nums">{words.length}</span>
-            </Btn>
-            <Btn className="h-auto py-3.5 px-5 rounded-xl justify-between" onClick={() => run(stars, '별표 시험')}>
-              <span className="inline-flex items-center gap-2">
-                <Star size={16} strokeWidth={1.5} className="text-amber-500" />
-                <span>별표 단어 시험</span>
-              </span>
-              <span className="text-xs px-2 py-0.5 rounded-md bg-[#F1F3F5] text-sub tabular-nums">{stars.length}</span>
-            </Btn>
-            <Btn className="h-auto py-3.5 px-5 rounded-xl justify-between" onClick={() => run(weak, '취약 단어 시험')}>
-              <span className="inline-flex items-center gap-2">
-                <AlertCircle size={16} strokeWidth={1.5} className="text-sub" />
-                <span>취약 단어 시험</span>
-              </span>
-              <span className="text-xs px-2 py-0.5 rounded-md bg-[#F1F3F5] text-sub tabular-nums">{weak.length}</span>
-            </Btn>
-          </div>
-          <div className="text-xs text-sub mt-3.5">취약 단어 = 오답 2회 이상</div>
-        </section>
+        <TestLauncher words={words} allLabel="폴더 전체 시험" onRun={run} />
 
         <section>
           <div className="flex items-center justify-between mb-4">
@@ -152,7 +114,7 @@ export default function FolderPage({ id, go }: { id: number; go: (r: Route) => v
                       </div>
                     </div>
                     <button
-                      className="ml-auto w-9 h-9 rounded-lg inline-flex items-center justify-center text-zinc-300 sm:opacity-60 group-hover:opacity-100 hover:text-bad hover:bg-red-50 transition-all shrink-0"
+                      className="ml-auto w-9 h-9 rounded-lg inline-flex items-center justify-center text-zinc-400 hover:text-bad hover:bg-red-50 transition-all shrink-0"
                       title="세트 삭제"
                       aria-label="세트 삭제"
                       onClick={async (e) => { e.stopPropagation(); if (confirm(`'${s.name}' 세트를 삭제할까요?`)) deleteSet(s.id!) }}

@@ -183,15 +183,35 @@ export default function Quiz({ go }: { go: (r: Route) => void }) {
           >
             <X size={19} strokeWidth={1.5} />
           </button>
-          <div className="font-semibold text-[15px] tracking-tight text-ink truncate">{s.title}</div>
-          <div className="ml-auto text-xs font-medium text-sub tabular-nums px-2 py-1 rounded-md bg-[#F1F3F5]">
+          <div className="min-w-0 font-semibold text-[15px] tracking-tight text-ink truncate">{s.title}</div>
+          {s.input === 'pen' && (
+            <div className="sm:hidden ml-auto flex items-center gap-0.5 shrink-0">
+              <Seg
+                small
+                value={tool}
+                onChange={setTool}
+                options={[
+                  { v: 'pen', label: <Pen size={14} strokeWidth={1.5} aria-label="펜" /> },
+                  { v: 'eraser', label: <Eraser size={14} strokeWidth={1.5} aria-label="지우개" /> },
+                ]}
+              />
+              <button
+                className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-sub hover:text-ink hover:bg-black/[0.05] transition-colors"
+                onClick={undo}
+                aria-label="되돌리기"
+              >
+                <Undo2 size={15} strokeWidth={1.5} />
+              </button>
+            </div>
+          )}
+          <div className={`${s.input === 'pen' ? 'sm:ml-auto' : 'ml-auto'} shrink-0 text-xs font-medium text-sub tabular-nums px-2 py-1 rounded-md bg-[#F1F3F5]`}>
             {doneCount} / {s.items.length}
           </div>
         </div>
         <div className="h-[2px] bg-black/[0.05]">
           <div className="h-[2px] bg-ink transition-all duration-300" style={{ width: `${pct}%` }} />
         </div>
-        <div className="flex flex-wrap items-center gap-2 px-4 py-2.5 border-b border-black/[0.06]">
+        <div className="flex items-center gap-2 px-4 py-2.5 border-b border-black/[0.06] overflow-x-auto no-scrollbar">
           <Seg
             small
             disabled={s.mode === 'tts'}
@@ -202,7 +222,7 @@ export default function Quiz({ go }: { go: (r: Route) => void }) {
           <Toggle small on={s.shuffle} onChange={(v) => reflow(s.direction, v)} label="순서 섞기" />
           <Seg small value={s.input} onChange={setInput} options={[{ v: 'pen', label: '필기' }, { v: 'type', label: '타이핑' }]} />
           {s.input === 'pen' && (
-            <div className="ml-auto flex items-center gap-1.5">
+            <div className="hidden sm:flex ml-auto pl-2 items-center gap-1.5 shrink-0">
               <Seg
                 small
                 value={tool}
@@ -329,9 +349,11 @@ function Sheet({ q, wide }: { q: Q; wide: boolean }) {
   const per = wide ? 2 : 1 // 아이패드 4칸(단어|뜻|단어|뜻), 아이폰 2칸
   const HDR = 34
   const avail = Math.max(160, size.h - HDR - 16)
-  const rows = wide ? clamp(Math.floor(avail / 60), 10, 12) : clamp(Math.floor(avail / 64), 6, 8)
+  const maxRows = wide ? clamp(Math.floor(avail / 60), 10, 12) : clamp(Math.floor(avail / 64), 6, 8)
+  const perPage = maxRows * per
+  // 한 페이지에 다 들어가면 빈 행 없이 필요한 만큼만
+  const rows = N <= perPage ? Math.ceil(N / per) : maxRows
   const rowH = clamp(Math.floor(avail / rows), 40, wide ? 72 : 84)
-  const perPage = rows * per
   const start = Math.floor(s.pos / perPage) * perPage
   const pages = Math.ceil(N / perPage)
   const page = start / perPage
@@ -361,7 +383,7 @@ function Sheet({ q, wide }: { q: Q; wide: boolean }) {
             {Array.from({ length: rows }, (_, r) =>
               Array.from({ length: per }, (_, c) => {
                 const i = start + r * per + c
-                if (i >= N) return [<div key={`e${r}-${c}a`} className={`${cell} bg-[#F7F8FA]/60`} />, <div key={`e${r}-${c}b`} className={`${cell} bg-[#F7F8FA]/60`} />]
+                if (i >= N) return [<div key={`e${r}-${c}a`} className={cell} />, <div key={`e${r}-${c}b`} className={cell} />]
                 const it = s.items[i]
                 const w = q.words.get(it.wordId)
                 const { prompt } = promptAnswer(it, w, s.mode)
@@ -391,6 +413,7 @@ function Sheet({ q, wide }: { q: Q; wide: boolean }) {
         </div>
       </div>
       <div className="shrink-0 flex items-center gap-2 px-4 py-2.5 bg-white border-t border-black/[0.06]">
+        {pages > 1 && (<>
         <Btn small disabled={page === 0} onClick={() => goto(page - 1)}>
           <ChevronLeft size={15} strokeWidth={1.5} />
           <span>이전</span>
@@ -400,6 +423,7 @@ function Sheet({ q, wide }: { q: Q; wide: boolean }) {
           <span>다음</span>
           <ChevronRight size={15} strokeWidth={1.5} />
         </Btn>
+        </>)}
         <div className="ml-auto flex gap-2">
           {!allRev ? (
             <Btn primary onClick={() => q.reveal(idxs)}>정답 보기</Btn>

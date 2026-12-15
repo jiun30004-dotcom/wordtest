@@ -28,3 +28,5 @@ button:focus-visible, [tabindex]:focus-visible {
 .safe-b { padding-bottom: env(safe-area-inset-bottom); }
 .noselect { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 canvas.ink { touch-action: none; display: block; width: 100%; height: 100%; }
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
