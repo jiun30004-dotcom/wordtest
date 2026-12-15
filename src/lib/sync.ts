@@ -1,6 +1,7 @@
 import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js'
 import { useSyncExternalStore } from 'react'
 import { db, onLocalChange, REMOTE, remoteDeleting } from '../db'
+import { koError, linkErrorFromHash } from './errors'
 import type { Folder, ID, Outbox, SyncTable, WSet, Word } from '../types'
 
 /**
@@ -9,6 +10,9 @@ import type { Folder, ID, Outbox, SyncTable, WSet, Word } from '../types'
  * - 서버에서 server_at 이후에 바뀐 행을 받아 와 반영한다(pull).
  * - 충돌은 updated_at(수정 시각)이 더 최근인 쪽이 이긴다. 삭제는 deleted 표시로 전달한다.
  */
+
+// 로그인 링크 실패(만료 등)는 주소 # 뒤에 붙어 온다. Supabase 가 주소를 읽기 전에 먼저 챙겨 둔다
+const linkError = typeof location !== 'undefined' ? linkErrorFromHash(location.hash) : null
 
 const URL = import.meta.env.VITE_SUPABASE_URL as string | undefined
 const KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined
@@ -27,8 +31,10 @@ export interface SyncState {
   lastSyncedAt: number | null
   error: string | null
   pending: number
+  /** 로그인 링크로 돌아왔지만 실패했을 때의 안내 */
+  linkError: string | null
 }
-let state: SyncState = { session: null, status: 'off', lastSyncedAt: null, error: null, pending: 0 }
+let state: SyncState = { session: null, status: 'off', lastSyncedAt: null, error: null, pending: 0, linkError }
 const subs = new Set<() => void>()
 const set = (p: Partial<SyncState>) => { state = { ...state, ...p }; subs.forEach((f) => f()) }
 export const useSync = () =>
@@ -199,7 +205,7 @@ export function syncNow(): Promise<void> {
       } while (again)
     } catch (e: any) {
       console.error('동기화 실패', e)
-      set({ status: navigator.onLine ? 'error' : 'offline', error: e?.message ?? String(e), pending: await db.outbox.count() })
+      set({ status: navigator.onLine ? 'error' : 'offline', error: koError(e), pending: await db.outbox.count() })
     } finally {
       running = null
     }
@@ -215,7 +221,7 @@ export function startSync() {
   set({ status: 'idle' })
   supabase.auth.onAuthStateChange((_ev, session) => {
     const changed = session?.user.id !== state.session?.user.id
-    set({ session, status: session ? state.status : 'idle' })
+    set({ session, status: session ? state.status : 'idle', ...(session ? { linkError: null } : {}) })
     if (session && changed) soon(0)
   })
   onLocalChange(() => { db.outbox.count().then((n) => set({ pending: n })); if (state.session) soon() })

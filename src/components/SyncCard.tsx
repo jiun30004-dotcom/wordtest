@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Cloud, CloudOff, LogOut, RefreshCw } from 'lucide-react'
 import { sendCode, signOut, syncConfigured, syncNow, useSync, verifyCode } from '../lib/sync'
+import { koError } from '../lib/errors'
 import { Btn, inputCls } from './ui'
 
 const ago = (t: number) => {
@@ -24,7 +25,7 @@ export default function SyncCard() {
 
   const run = async (fn: () => Promise<void>) => {
     setBusy(true); setErr('')
-    try { await fn() } catch (e: any) { setErr(e?.message ?? String(e)) } finally { setBusy(false) }
+    try { await fn() } catch (e: any) { setErr(koError(e)) } finally { setBusy(false) }
   }
 
   return (
@@ -48,7 +49,7 @@ export default function SyncCard() {
               </span>
             )}
             {s.status === 'offline' && <span className="text-amber-600">오프라인 — 연결되면 자동으로 동기화합니다{s.pending > 0 && ` (올릴 변경 ${s.pending}개)`}</span>}
-            {s.status === 'error' && <span className="text-bad">동기화 실패: {s.error}</span>}
+            {s.status === 'error' && <span className="text-bad">동기화하지 못했습니다. {s.error}</span>}
           </div>
           <div className="flex flex-wrap gap-2 mt-3">
             <Btn small onClick={() => syncNow()} disabled={s.status === 'syncing'}>
@@ -101,6 +102,7 @@ export default function SyncCard() {
           )}
         </>
       )}
+      {!s.session && !err && s.linkError && <div className="text-sm text-bad mt-2.5">{s.linkError}</div>}
       {err && <div className="text-sm text-bad mt-2.5">{err}</div>}
     </div>
   )
