@@ -230,7 +230,8 @@ export async function sendCode(email: string) {
   const { error } = await supabase!.auth.signInWithOtp({
     email,
     // 메일의 로그인 링크를 누르면 지금 보고 있는 앱 주소로 돌아온다 (Supabase 의 Redirect URLs 에 등록 필요)
-    options: { shouldCreateUser: true, emailRedirectTo: `${location.origin}${import.meta.env.BASE_URL}` },
+    // base: './' 이라 BASE_URL 을 쓰면 안 됨 → 지금 페이지의 폴더 주소 (예: https://…github.io/wordtest/)
+    options: { shouldCreateUser: true, emailRedirectTo: location.href.split(/[?#]/)[0].replace(/[^/]*$/, '') },
   })
   if (error) throw error
 }
