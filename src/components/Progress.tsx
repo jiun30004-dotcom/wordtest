@@ -60,3 +60,24 @@ export function Garden({ words }: { words: Word[] }) {
     </div>
   )
 }
+
+/** 홈 인사말: 닉네임 + 시간대 */
+export function Greeting({ onSettings }: { onSettings: () => void }) {
+  const name = useSettings().nickname
+  const { today } = useActivity()
+  const goal = useSettings().dailyGoal
+  const h = new Date().getHours()
+  const hello = h < 5 ? '늦은 시간이에요' : h < 11 ? '좋은 아침이에요' : h < 18 ? '좋은 하루예요' : '좋은 저녁이에요'
+  const ask = today >= goal ? '오늘 목표를 이미 채웠어요! 더 해볼까요?' : today > 0 ? '조금 더 이어서 해볼까요?' : '오늘도 단어 암기 시작해볼까요?'
+  return (
+    <div className="px-1">
+      <div className="text-xl sm:text-2xl font-semibold tracking-tight text-ink">
+        {name ? `${name}님! ` : ''}{hello}
+      </div>
+      <div className="text-sm text-sub mt-1">
+        {ask}
+        {!name && <button className="ml-2 text-accent underline underline-offset-2" onClick={onSettings}>닉네임 정하기</button>}
+      </div>
+    </div>
+  )
+}

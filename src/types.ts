@@ -39,6 +39,8 @@ export interface Settings {
   penSize: 's' | 'm' | 'l'
   /** 하루 목표 단어 수 */
   dailyGoal: number
+  /** 홈 인사말에 쓰는 닉네임 */
+  nickname: string
 }
 
 export interface Stroke { t: 'p' | 'e'; w: number; p: number[]; pr?: number[] } // p: 정규화(0~1) x,y 쌍, pr: 애플펜슬 필압(0~1)

@@ -4,7 +4,7 @@ import { deleteAllData, exportAll, importAll, saveSettings, useSettings } from '
 import { useSync } from '../lib/sync'
 import SyncCard from '../components/SyncCard'
 import { seedSamples } from '../seed'
-import { Btn, Header, Seg } from '../components/ui'
+import { Btn, Header, Seg, inputCls } from '../components/ui'
 import type { Route } from '../App'
 
 const Row = ({ title, desc, children }: { title: string; desc?: string; children: React.ReactNode }) => (
@@ -19,6 +19,7 @@ export default function Settings({ go }: { go: (r: Route) => void }) {
   const st = useSettings()
   const file = useRef<HTMLInputElement>(null)
   const [msg, setMsg] = useState('')
+  const [nick, setNick] = useState<string | null>(null)
   const signedIn = !!useSync().session
   const everywhere = signedIn ? ' 로그인한 모든 기기에서도 함께 바뀝니다.' : ''
 
@@ -49,6 +50,17 @@ export default function Settings({ go }: { go: (r: Route) => void }) {
         <SyncCard />
 
         <div className="rounded-2xl border border-black/[0.06] bg-white shadow-sm px-5 sm:px-6 divide-y divide-black/[0.05]">
+          <Row title="닉네임" desc="홈 화면 인사말에 쓰입니다. (이 기기에만 저장)">
+            <input
+              className={inputCls + ' max-w-xs'}
+              maxLength={12}
+              placeholder="예: 지언"
+              value={nick ?? st.nickname}
+              onChange={(e) => setNick(e.target.value)}
+              onBlur={() => { if (nick !== null) { saveSettings({ nickname: nick.trim() }); setNick(null) } }}
+              onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }}
+            />
+          </Row>
           <Row title="하루 목표" desc="하루에 공부할 단어 수. 시험에서 정답을 확인한 단어와 학습 모드에서 쓴 카드가 합산됩니다. (이 기기에만 저장)">
             <Seg value={String(st.dailyGoal)} onChange={(v) => saveSettings({ dailyGoal: Number(v) })} options={['10', '20', '30', '50'].map((v) => ({ v, label: `${v}단어` }))} />
           </Row>

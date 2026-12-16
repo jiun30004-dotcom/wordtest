@@ -5,7 +5,7 @@ import { db } from '../db'
 import type { ID, Lang } from '../types'
 import { Btn, Field, Header, Modal, Seg, inputCls } from '../components/ui'
 import CsvImport from '../components/CsvImport'
-import { StreakCard } from '../components/Progress'
+import { Greeting, StreakCard } from '../components/Progress'
 import { clearSession, loadSession } from '../lib/quiz'
 import type { Route } from '../App'
 
@@ -42,6 +42,7 @@ export default function Home({ go }: { go: (r: Route) => void }) {
         }
       />
       <div className="max-w-4xl mx-auto px-5 sm:px-6 py-6 sm:py-8 space-y-6">
+        <Greeting onSettings={() => go({ n: 'settings' })} />
         <StreakCard />
         {active && !active.finished && (
           <div className="flex flex-wrap items-center gap-x-3.5 gap-y-3 rounded-2xl bg-accent-soft border border-accent-brand/20 p-4 sm:p-5">
