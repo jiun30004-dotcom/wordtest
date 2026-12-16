@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import type { Settings as SettingsT } from '../types'
 import { Download, FolderPlus, Trash2, Upload } from 'lucide-react'
 import { deleteAllData, exportAll, importAll, saveSettings, useSettings } from '../db'
 import { useSync } from '../lib/sync'
@@ -16,10 +17,20 @@ const Row = ({ title, desc, children }: { title: string; desc?: string; children
 )
 
 export default function Settings({ go }: { go: (r: Route) => void }) {
-  const st = useSettings()
+  const saved = useSettings()
+  const [draft, setDraft] = useState<Partial<SettingsT>>({})
+  const st = { ...saved, ...draft }
+  const set = (p: Partial<SettingsT>) => setDraft((d) => ({ ...d, ...p }))
+  const dirty = (Object.keys(draft) as (keyof SettingsT)[]).some((k) => draft[k] !== saved[k])
+  const doSave = async () => {
+    const p = { ...draft }
+    if (typeof p.nickname === 'string') p.nickname = p.nickname.trim()
+    await saveSettings(p)
+    setDraft({})
+    setMsg('저장했습니다.')
+  }
   const file = useRef<HTMLInputElement>(null)
   const [msg, setMsg] = useState('')
-  const [nick, setNick] = useState<string | null>(null)
   const signedIn = !!useSync().session
   const everywhere = signedIn ? ' 로그인한 모든 기기에서도 함께 바뀝니다.' : ''
 
@@ -45,7 +56,7 @@ export default function Settings({ go }: { go: (r: Route) => void }) {
 
   return (
     <>
-      <Header title="설정" onBack={() => go({ n: 'home' })} />
+      <Header title="설정" onBack={() => { if (dirty && !confirm('저장하지 않은 변경이 있어요. 그냥 나갈까요?')) return; go({ n: 'home' }) }} />
       <div className="max-w-4xl mx-auto px-5 sm:px-6 py-6 sm:py-8 space-y-6">
         <SyncCard />
 
@@ -55,23 +66,22 @@ export default function Settings({ go }: { go: (r: Route) => void }) {
               className={inputCls + ' max-w-xs'}
               maxLength={12}
               placeholder="예: 지언"
-              value={nick ?? st.nickname}
-              onChange={(e) => setNick(e.target.value)}
-              onBlur={() => { if (nick !== null) { saveSettings({ nickname: nick.trim() }); setNick(null) } }}
-              onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }}
+              value={st.nickname}
+              onChange={(e) => set({ nickname: e.target.value })}
+              onKeyDown={(e) => { if (e.key === 'Enter') doSave() }}
             />
           </Row>
           <Row title="하루 목표" desc="하루에 공부할 단어 수. 시험에서 정답을 확인한 단어와 학습 모드에서 쓴 카드가 합산됩니다. (이 기기에만 저장)">
-            <Seg value={String(st.dailyGoal)} onChange={(v) => saveSettings({ dailyGoal: Number(v) })} options={['10', '20', '30', '50'].map((v) => ({ v, label: `${v}단어` }))} />
+            <Seg value={String(st.dailyGoal)} onChange={(v) => set({ dailyGoal: Number(v) })} options={['10', '20', '30', '50'].map((v) => ({ v, label: `${v}단어` }))} />
           </Row>
           <Row title="채점 모드" desc="엄격: 복수 뜻 중 일부만 써도 오답 재시험에 포함 (기본). 관대: 부분 정답도 정답 처리. 다음 시험부터 적용됩니다.">
-            <Seg value={st.gradeMode} onChange={(v) => saveSettings({ gradeMode: v })} options={[{ v: 'strict', label: '엄격 (기본)' }, { v: 'lenient', label: '관대' }]} />
+            <Seg value={st.gradeMode} onChange={(v) => set({ gradeMode: v })} options={[{ v: 'strict', label: '엄격 (기본)' }, { v: 'lenient', label: '관대' }]} />
           </Row>
           <Row title="영어 발음" desc="TTS 받아쓰기·발음 듣기에 사용 (스페인어는 es-ES 고정)">
-            <Seg value={st.enVoice} onChange={(v) => saveSettings({ enVoice: v })} options={[{ v: 'en-GB', label: 'en-GB 영국' }, { v: 'en-US', label: 'en-US 미국' }]} />
+            <Seg value={st.enVoice} onChange={(v) => set({ enVoice: v })} options={[{ v: 'en-GB', label: 'en-GB 영국' }, { v: 'en-US', label: 'en-US 미국' }]} />
           </Row>
           <Row title="손가락 필기" desc="자동: 아이패드는 애플펜슬만 필기(손가락은 UI 조작·팜 리젝션), 아이폰은 손가락 필기.">
-            <Seg value={st.fingerWrite} onChange={(v) => saveSettings({ fingerWrite: v })} options={[{ v: 'auto', label: '자동' }, { v: 'on', label: '항상 허용' }, { v: 'off', label: '펜만' }]} />
+            <Seg value={st.fingerWrite} onChange={(v) => set({ fingerWrite: v })} options={[{ v: 'auto', label: '자동' }, { v: 'on', label: '항상 허용' }, { v: 'off', label: '펜만' }]} />
           </Row>
         </div>
 
@@ -111,12 +121,22 @@ export default function Settings({ go }: { go: (r: Route) => void }) {
           </Row>
         </div>
 
+        {dirty && <div className="h-20" />}
         {msg && (
           <div className="text-sm font-medium text-ink rounded-xl bg-white border border-black/[0.06] shadow-sm px-4 py-3">
             {msg}
           </div>
         )}
       </div>
+      {dirty && (
+        <div className="fixed inset-x-0 bottom-0 z-30 bg-white/95 backdrop-blur border-t border-black/[0.08] safe-b">
+          <div className="max-w-4xl mx-auto px-5 sm:px-6 py-3 flex items-center gap-2">
+            <span className="text-sm text-sub mr-auto">바꾼 내용이 있어요</span>
+            <Btn onClick={() => setDraft({})}>되돌리기</Btn>
+            <Btn primary onClick={doSave}>저장</Btn>
+          </div>
+        </div>
+      )}
     </>
   )
 }

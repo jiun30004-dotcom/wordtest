@@ -41,6 +41,10 @@ export interface Settings {
   dailyGoal: number
   /** 홈 인사말에 쓰는 닉네임 */
   nickname: string
+  /** 세트 정렬: 최신순 / 오래된순 / 이름순 */
+  setSort: 'new' | 'old' | 'name'
+  /** 세트 보기: 카드 / 촘촘한 목록 */
+  setView: 'card' | 'list'
 }
 
 export interface Stroke { t: 'p' | 'e'; w: number; p: number[]; pr?: number[] } // p: 정규화(0~1) x,y 쌍, pr: 애플펜슬 필압(0~1)

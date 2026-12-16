@@ -1,10 +1,10 @@
 import { useState, useEffect } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Pencil, Plus, Star, Trash2, Upload } from 'lucide-react'
-import { db, deleteFolder, deleteSet } from '../db'
+import { LayoutGrid, List, Pencil, Plus, Search, Star, Trash2, Upload, X } from 'lucide-react'
+import { db, deleteFolder, deleteSet, saveSettings, useSettings } from '../db'
 import { startQuiz } from '../lib/quiz'
 import type { ID, Mode } from '../types'
-import { Btn, Field, Header, Modal, inputCls } from '../components/ui'
+import { Btn, Field, Header, Modal, Seg, inputCls } from '../components/ui'
 import TestLauncher from '../components/TestLauncher'
 import CsvImport from '../components/CsvImport'
 import type { Route } from '../App'
@@ -12,7 +12,15 @@ import type { Route } from '../App'
 export default function FolderPage({ id, go }: { id: ID; go: (r: Route) => void }) {
   // 없으면 null (다른 기기에서 삭제된 경우), 불러오는 중이면 undefined
   const folder = useLiveQuery(async () => (await db.folders.get(id)) ?? null, [id])
-  const sets = useLiveQuery(() => db.sets.where('folderId').equals(id).toArray(), [id]) ?? []
+  const rawSets = useLiveQuery(() => db.sets.where('folderId').equals(id).toArray(), [id]) ?? []
+  const { setSort, setView } = useSettings()
+  const [query, setQuery] = useState('')
+  const compact = setView === 'list'
+  const q = query.trim().toLowerCase()
+  const sets = [...rawSets].filter((s) => !q || s.name.toLowerCase().includes(q)).sort((a, b) =>
+    setSort === 'name' ? a.name.localeCompare(b.name, 'ko', { numeric: true })
+    : setSort === 'old' ? a.createdAt - b.createdAt
+    : b.createdAt - a.createdAt)
   const words = useLiveQuery(() => db.words.where('folderId').equals(id).toArray(), [id]) ?? []
   const [addSet, setAddSet] = useState(false)
   const [csv, setCsv] = useState(false)
@@ -45,7 +53,7 @@ export default function FolderPage({ id, go }: { id: ID; go: (r: Route) => void 
           <>
             <span>{folder.lang === 'es' ? '스페인어' : '영어'}</span>
             <span className="text-zinc-300">·</span>
-            <span className="tabular-nums">세트 {sets.length}</span>
+            <span className="tabular-nums">세트 {rawSets.length}</span>
             <span className="text-zinc-300">·</span>
             <span className="tabular-nums">단어 {words.length}</span>
             <span className="text-zinc-300">·</span>
@@ -76,7 +84,7 @@ export default function FolderPage({ id, go }: { id: ID; go: (r: Route) => void 
         <section>
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-[17px] font-semibold tracking-tight text-ink">
-              세트 <span className="text-sub font-normal ml-1 tabular-nums">{sets.length}</span>
+              세트 <span className="text-sub font-normal ml-1 tabular-nums">{q ? `${sets.length} / ${rawSets.length}` : rawSets.length}</span>
             </h2>
             <div className="flex items-center gap-2">
               <Btn small onClick={() => setAddSet(true)}>
@@ -90,24 +98,55 @@ export default function FolderPage({ id, go }: { id: ID; go: (r: Route) => void 
             </div>
           </div>
 
+          {rawSets.length > 1 && (
+            <div className="mb-3 flex flex-wrap items-center gap-2">
+              <Seg small value={setSort} onChange={(v) => saveSettings({ setSort: v })} options={[{ v: 'new', label: '최신순' }, { v: 'old', label: '오래된순' }, { v: 'name', label: '이름순' }]} />
+              <Seg
+                small
+                value={setView}
+                onChange={(v) => saveSettings({ setView: v })}
+                options={[
+                  { v: 'card', label: <span className="inline-flex items-center gap-1"><LayoutGrid size={13} strokeWidth={1.5} />카드</span> },
+                  { v: 'list', label: <span className="inline-flex items-center gap-1"><List size={14} strokeWidth={1.5} />목록</span> },
+                ]}
+              />
+              {rawSets.length > 5 && (
+                <div className="relative ml-auto w-full sm:w-56">
+                  <Search size={14} strokeWidth={1.5} className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400" />
+                  <input
+                    className="w-full h-9 rounded-xl border border-black/[0.08] pl-8 pr-8 text-sm bg-white placeholder:text-zinc-400 focus:border-accent-brand focus:ring-2 focus:ring-accent-brand/20"
+                    placeholder="세트 검색"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                  />
+                  {query && (
+                    <button className="absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 rounded-md inline-flex items-center justify-center text-zinc-400 hover:text-ink" onClick={() => setQuery('')} aria-label="검색 지우기">
+                      <X size={14} strokeWidth={1.5} />
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
           {sets.length === 0 ? (
             <div className="text-center text-sm text-sub py-14 bg-white/70 border border-dashed border-black/[0.1] rounded-2xl">
-              세트가 없습니다.
+              {q ? '검색 결과가 없습니다.' : '세트가 없습니다.'}
             </div>
           ) : (
-            <div className="flex flex-col gap-3">
+            <div className={compact ? 'grid grid-cols-1 lg:grid-cols-2 gap-2' : 'flex flex-col gap-3'}>
               {sets.map((s) => {
                 const ws = words.filter((w) => w.setId === s.id)
                 const starredCount = ws.filter((w) => w.starred).length
                 return (
                   <div
                     key={s.id}
-                    className="group rounded-2xl border border-black/[0.06] bg-white shadow-sm px-5 py-4 flex items-center gap-4 cursor-pointer transition-all duration-150 hover:bg-zinc-50/80 hover:border-black/[0.1] hover:shadow active:scale-[0.998]"
+                    className={`group rounded-2xl border border-black/[0.06] bg-white shadow-sm ${compact ? 'pl-4 pr-2 py-1.5 gap-3' : 'px-5 py-4 gap-4'} flex items-center cursor-pointer transition-all duration-150 hover:bg-zinc-50/80 hover:border-black/[0.1] hover:shadow active:scale-[0.998]`}
                     onClick={() => go({ n: 'set', id: s.id! })}
                   >
                     <div className="min-w-0 flex-1">
-                      <div className="font-semibold text-[17px] tracking-tight text-ink truncate">{s.name}</div>
-                      <div className="mt-1 flex items-center gap-2.5 text-xs text-sub tabular-nums">
+                      <div className={`font-semibold tracking-tight text-ink truncate ${compact ? 'text-[15px]' : 'text-[17px]'}`}>{s.name}</div>
+                      <div className={`flex items-center gap-2.5 text-xs text-sub tabular-nums ${compact ? 'hidden' : 'mt-1'}`}>
                         <span>단어 <b className="font-medium text-ink">{ws.length}</b></span>
                         <span className="text-zinc-300">·</span>
                         <span className="inline-flex items-center gap-1">
@@ -116,8 +155,17 @@ export default function FolderPage({ id, go }: { id: ID; go: (r: Route) => void 
                         </span>
                       </div>
                     </div>
+                    {compact && (
+                      <div className="ml-auto flex items-center gap-2.5 text-xs text-sub tabular-nums shrink-0">
+                        <span>단어 <b className="font-medium text-ink">{ws.length}</b></span>
+                        <span className="inline-flex items-center gap-1">
+                          <Star size={12} strokeWidth={1.5} className={starredCount > 0 ? 'text-amber-500 fill-amber-500' : 'text-zinc-300'} />
+                          <b className="font-medium text-ink">{starredCount}</b>
+                        </span>
+                      </div>
+                    )}
                     <button
-                      className="ml-auto w-9 h-9 rounded-lg inline-flex items-center justify-center text-zinc-400 hover:text-bad hover:bg-red-50 transition-all shrink-0"
+                      className={`${compact ? '' : 'ml-auto '}w-9 h-9 rounded-lg inline-flex items-center justify-center text-zinc-400 hover:text-bad hover:bg-red-50 transition-all shrink-0`}
                       title="세트 삭제"
                       aria-label="세트 삭제"
                       onClick={async (e) => { e.stopPropagation(); if (confirm(`'${s.name}' 세트를 삭제할까요?`)) deleteSet(s.id!) }}

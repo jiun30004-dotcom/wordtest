@@ -90,6 +90,8 @@ export const DEFAULTS: Settings = {
   penSize: 'm',
   dailyGoal: 20,
   nickname: '',
+  setSort: 'new',
+  setView: 'card',
 }
 
 export async function getSettings(): Promise<Settings> {
