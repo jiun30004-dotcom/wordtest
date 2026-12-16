@@ -84,7 +84,6 @@ export default function Study({ go, ids, title, back }: { go: (r: Route) => void
   const clear = () => id && setInk((m) => ({ ...m, [id]: [] }))
 
   const pct = N ? ((i + 1) / N) * 100 : 0
-  const lines = useMemo(() => ({ backgroundImage: 'linear-gradient(to bottom, transparent calc(68% - 1px), rgba(84,104,232,0.28) calc(68% - 1px), rgba(84,104,232,0.28) 68%, transparent 68%)' }), [])
 
   if (!loaded) return <div className="p-6 text-sub">불러오는 중…</div>
   if (!N) return <div className="p-6 text-sub">학습할 단어가 없습니다. <button className="underline" onClick={exit}>돌아가기</button></div>
@@ -165,7 +164,7 @@ export default function Study({ go, ids, title, back }: { go: (r: Route) => void
         </div>
 
         {/* 쓰기 영역 */}
-        <div className="flex-1 min-h-[140px] rounded-2xl border border-black/[0.06] bg-white shadow-sm overflow-hidden relative" style={lines}>
+        <div className="flex-1 min-h-[140px] rounded-2xl border border-black/[0.06] bg-white shadow-sm overflow-hidden relative">
           {!strokes.length && <div className="absolute inset-0 flex items-center justify-center text-zinc-300 text-lg pointer-events-none">여기에 써 보세요</div>}
           <HandCanvas
             key={id}

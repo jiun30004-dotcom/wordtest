@@ -103,6 +103,7 @@ export default function FolderPage({ id, go }: { id: ID; go: (r: Route) => void 
     go({ n: 'quiz' })
   }
   const study = (ws: typeof words, label: string) => go({ n: 'study', ids: ws.map((w) => w.id!), title: `${folder.name} · ${label}`, back: { n: 'folder', id } })
+  const drill = (ws: typeof words, kind: 'flash' | 'choice', label: string) => go({ n: 'drill', kind, ids: ws.map((w) => w.id!), title: `${folder.name} · ${label}`, back: { n: 'folder', id } })
   const rename = async () => {
     const n = prompt('폴더 이름', folder.name)
     if (n?.trim()) db.folders.update(id, { name: n.trim() })
@@ -145,7 +146,7 @@ export default function FolderPage({ id, go }: { id: ID; go: (r: Route) => void 
       />
 
       <div className="max-w-4xl mx-auto px-5 sm:px-6 py-6 sm:py-8 space-y-8">
-        <TestLauncher words={words} allLabel="폴더 전체 시험" onRun={run} onStudy={study} />
+        <TestLauncher words={words} allLabel="폴더 전체 시험" onRun={run} onStudy={study} onDrill={drill} />
 
         <section>
           <div className="flex flex-wrap items-center justify-between gap-2 mb-4">

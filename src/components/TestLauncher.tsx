@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { AlertCircle, BookOpen, Play, Star } from 'lucide-react'
+import { AlertCircle, BookOpen, Layers, ListChecks, Play, Star } from 'lucide-react'
 import { isWeak } from '../db'
 import type { Mode, Word } from '../types'
 import { Btn, Seg } from './ui'
@@ -13,11 +13,12 @@ const loadMode = (): Mode => {
 }
 
 /** 폴더·세트 화면 공용 시험 시작 카드: 모드 선택 + 전체/별표/취약 시험 */
-export default function TestLauncher({ words, allLabel, onRun, onStudy }: {
+export default function TestLauncher({ words, allLabel, onRun, onStudy, onDrill }: {
   words: Word[]
   allLabel: string
   onRun: (list: Word[], label: string, mode: Mode) => void
   onStudy: (list: Word[], label: string) => void
+  onDrill: (list: Word[], kind: 'flash' | 'choice', label: string) => void
 }) {
   const [mode, setModeState] = useState<Mode>(loadMode)
   const setMode = (m: Mode) => { localStorage.setItem(MODE_KEY, m); setModeState(m) }
@@ -45,6 +46,13 @@ export default function TestLauncher({ words, allLabel, onRun, onStudy }: {
           <span>별표 학습</span>
           <span className="text-xs px-2 py-0.5 rounded-md bg-[#F1F3F5] text-sub tabular-nums">{stars.length}</span>
         </Btn>
+        </div>
+      </div>
+      <div className="mb-5 pb-5 border-b border-black/[0.06]">
+        <div className="text-[17px] font-medium text-ink">눌러서 외우기 <span className="text-xs font-normal text-sub ml-1">폰에서 쓰기 편해요</span></div>
+        <div className="grid grid-cols-2 gap-2 mt-3">
+          <Btn disabled={!words.length} onClick={() => onDrill(words, 'flash', '카드 암기')}><Layers size={16} strokeWidth={1.5} className="text-accent" /><span>카드 암기</span></Btn>
+          <Btn disabled={words.length < 1} onClick={() => onDrill(words, 'choice', '객관식')}><ListChecks size={16} strokeWidth={1.5} className="text-accent" /><span>객관식</span></Btn>
         </div>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3 mb-5">
