@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Settings as SettingsT } from '../types'
 import { Download, FolderPlus, Trash2, Upload } from 'lucide-react'
 import { deleteAllData, exportAll, importAll, saveSettings, useSettings } from '../db'
@@ -16,8 +16,24 @@ const Row = ({ title, desc, children }: { title: string; desc?: string; children
   </div>
 )
 
+/** 아이패드 키보드가 올라오면 그만큼 위로 띄울 높이 */
+function useKeyboardInset() {
+  const [inset, setInset] = useState(0)
+  useEffect(() => {
+    const vv = window.visualViewport
+    if (!vv) return
+    const on = () => setInset(Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)))
+    on()
+    vv.addEventListener('resize', on)
+    vv.addEventListener('scroll', on)
+    return () => { vv.removeEventListener('resize', on); vv.removeEventListener('scroll', on) }
+  }, [])
+  return inset
+}
+
 export default function Settings({ go }: { go: (r: Route) => void }) {
   const saved = useSettings()
+  const kb = useKeyboardInset()
   const [draft, setDraft] = useState<Partial<SettingsT>>({})
   const st = { ...saved, ...draft }
   const set = (p: Partial<SettingsT>) => setDraft((d) => ({ ...d, ...p }))
@@ -121,6 +137,7 @@ export default function Settings({ go }: { go: (r: Route) => void }) {
           </Row>
         </div>
 
+        <Btn primary onClick={doSave} className="w-full justify-center">저장하기</Btn>
         {dirty && <div className="h-20" />}
         {msg && (
           <div className="text-sm font-medium text-ink rounded-xl bg-white border border-black/[0.06] shadow-sm px-4 py-3">
@@ -129,11 +146,11 @@ export default function Settings({ go }: { go: (r: Route) => void }) {
         )}
       </div>
       {dirty && (
-        <div className="fixed inset-x-0 bottom-0 z-30 bg-white/95 backdrop-blur border-t border-black/[0.08] safe-b">
+        <div className={`fixed inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-black/[0.08] ${kb ? '' : 'safe-b'}`} style={{ bottom: kb }}>
           <div className="max-w-4xl mx-auto px-5 sm:px-6 py-3 flex items-center gap-2">
             <span className="text-sm text-sub mr-auto">바꾼 내용이 있어요</span>
             <Btn onClick={() => setDraft({})}>되돌리기</Btn>
-            <Btn primary onClick={doSave}>저장</Btn>
+            <Btn primary onClick={doSave}>저장하기</Btn>
           </div>
         </div>
       )}
