@@ -66,6 +66,39 @@ export function agoText(t: number): string {
   return days <= 0 ? '오늘' : days === 1 ? '어제' : `${days}일 전`
 }
 
+/* ---------- 간격 반복 (카드 암기, 이 기기에만 저장) ---------- */
+/** 박스 번호별 다음 복습까지의 일수. 알아요면 한 칸 올라가고, 헷갈려요면 처음(내일)으로 돌아간다 */
+export const SRS_DAYS = [1, 3, 7, 14, 30, 60] as const
+/** 하루에 새로 시작하는 카드 수 */
+export const SRS_NEW_PER_DAY = 10
+/** born: 처음 카드로 시작한 날 (하루 새 카드 수 계산용) */
+export type SrsMap = Record<string, { box: number; due: string; born?: string }>
+
+const addDays = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return dayKey(d) }
+
+export async function srsApply(id: string, ok: boolean) {
+  await db.transaction('rw', db.kv, async () => {
+    const m: SrsMap = { ...((await db.kv.get('srs'))?.value ?? {}) }
+    const box = ok ? Math.min((m[id]?.box ?? -1) + 1, SRS_DAYS.length - 1) : 0
+    m[id] = { box, due: addDays(SRS_DAYS[box]), born: m[id]?.born ?? dayKey() }
+    await db.kv.put({ key: 'srs', value: m })
+  })
+}
+export function useSrs(): SrsMap {
+  return useLiveQuery(async () => ((await db.kv.get('srs'))?.value ?? {}) as SrsMap, []) ?? {}
+}
+/** 오늘 복습할 카드(기한이 된 것)와 아직 시작 안 한 새 카드로 나눈다 */
+export function srsSplit<T extends { id?: string }>(words: T[], m: SrsMap) {
+  const today = dayKey()
+  // 오늘 이미 시작한 새 카드 수를 빼고 남은 만큼만 새 카드로 보여 준다
+  const startedToday = Object.values(m).filter((e) => e.born === today).length
+  const quota = Math.max(0, SRS_NEW_PER_DAY - startedToday)
+  return {
+    due: words.filter((w) => m[w.id!] && m[w.id!].due <= today),
+    fresh: words.filter((w) => !m[w.id!]).slice(0, quota),
+  }
+}
+
 export function useActivity() {
   const days = useLiveQuery(async () => ((await db.kv.get('activity'))?.value ?? {}) as Days, []) ?? {}
   const today = days[dayKey()] ?? 0

@@ -103,7 +103,7 @@ export default function FolderPage({ id, go }: { id: ID; go: (r: Route) => void 
     go({ n: 'quiz' })
   }
   const study = (ws: typeof words, label: string) => go({ n: 'study', ids: ws.map((w) => w.id!), title: `${folder.name} · ${label}`, back: { n: 'folder', id } })
-  const drill = (ws: typeof words, kind: 'flash' | 'choice', label: string) => go({ n: 'drill', kind, ids: ws.map((w) => w.id!), title: `${folder.name} · ${label}`, back: { n: 'folder', id } })
+  const drill = (ws: typeof words, kind: 'flash' | 'choice', label: string, cram?: boolean) => go({ n: 'drill', kind, cram, ids: ws.map((w) => w.id!), title: `${folder.name} · ${label}`, back: { n: 'folder', id } })
   const rename = async () => {
     const n = prompt('폴더 이름', folder.name)
     if (n?.trim()) db.folders.update(id, { name: n.trim() })

@@ -34,7 +34,7 @@ export default function SetPage({ id, go }: { id: ID; go: (r: Route) => void }) 
   }
   const study = (ws: Word[], label: string) => go({ n: 'study', ids: ws.map((w) => w.id!), title: `${set.name} · ${label}`, back: { n: 'set', id } })
 
-  const drill = (ws: Word[], kind: 'flash' | 'choice', label: string) => go({ n: 'drill', kind, ids: ws.map((w) => w.id!), title: `${set.name} · ${label}`, back: { n: 'set', id } })
+  const drill = (ws: Word[], kind: 'flash' | 'choice', label: string, cram?: boolean) => go({ n: 'drill', kind, cram, ids: ws.map((w) => w.id!), title: `${set.name} · ${label}`, back: { n: 'set', id } })
 
   return (
     <>

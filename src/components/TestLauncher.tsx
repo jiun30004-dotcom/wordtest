@@ -4,7 +4,7 @@ import { isWeak } from '../db'
 import type { Mode, Word } from '../types'
 import { Btn, Seg } from './ui'
 import { Garden } from './Progress'
-import { agoText, useStudyLog } from '../lib/progress'
+import { agoText, srsSplit, useSrs, useStudyLog } from '../lib/progress'
 
 const MODE_KEY = 'lastMode'
 const loadMode = (): Mode => {
@@ -18,7 +18,7 @@ export default function TestLauncher({ words, allLabel, onRun, onStudy, onDrill 
   allLabel: string
   onRun: (list: Word[], label: string, mode: Mode) => void
   onStudy: (list: Word[], label: string) => void
-  onDrill: (list: Word[], kind: 'flash' | 'choice', label: string) => void
+  onDrill: (list: Word[], kind: 'flash' | 'choice', label: string, cram?: boolean) => void
 }) {
   const [mode, setModeState] = useState<Mode>(loadMode)
   const setMode = (m: Mode) => { localStorage.setItem(MODE_KEY, m); setModeState(m) }
@@ -27,6 +27,9 @@ export default function TestLauncher({ words, allLabel, onRun, onStudy, onDrill 
   const studied = words.filter((w) => log[w.id!])
   const lastAt = studied.reduce((m, w) => Math.max(m, log[w.id!].at), 0)
   const weak = words.filter(isWeak)
+  const srs = useSrs()
+  const { due, fresh } = srsSplit(words, srs)
+  const todayCards = [...due, ...fresh]
 
   return (
     <section className="rounded-2xl border border-black/[0.06] bg-white shadow-sm p-5 sm:p-6">
@@ -51,8 +54,24 @@ export default function TestLauncher({ words, allLabel, onRun, onStudy, onDrill 
       <div className="mb-5 pb-5 border-b border-black/[0.06]">
         <div className="text-[17px] font-medium text-ink">눌러서 외우기 <span className="text-xs font-normal text-sub ml-1">폰에서 쓰기 편해요</span></div>
         <div className="grid grid-cols-2 gap-2 mt-3">
-          <Btn disabled={!words.length} onClick={() => onDrill(words, 'flash', '카드 암기')}><Layers size={16} strokeWidth={1.5} className="text-accent" /><span>카드 암기</span></Btn>
+          <Btn disabled={!todayCards.length} onClick={() => onDrill(todayCards, 'flash', '카드 암기')}>
+            <Layers size={16} strokeWidth={1.5} className="text-accent" />
+            <span>카드 암기</span>
+            <span className="text-xs px-2 py-0.5 rounded-md bg-[#F1F3F5] text-sub tabular-nums">{todayCards.length}</span>
+          </Btn>
           <Btn disabled={words.length < 1} onClick={() => onDrill(words, 'choice', '객관식')}><ListChecks size={16} strokeWidth={1.5} className="text-accent" /><span>객관식</span></Btn>
+        </div>
+        <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-sub tabular-nums">
+          {words.length === 0 ? null : todayCards.length ? (
+            <span>카드 암기: 오늘 복습 <b className="font-semibold text-ink">{due.length}</b> · 새 카드 <b className="font-semibold text-ink">{fresh.length}</b></span>
+          ) : (
+            <span>🎉 오늘 복습 끝! 다음 복습 때 다시 나와요</span>
+          )}
+          {words.length > 0 && (
+            <button className="underline underline-offset-2 hover:text-ink" onClick={() => onDrill(words, 'flash', '카드 암기', true)}>
+              전체 다시 보기 (일정엔 반영 안 됨)
+            </button>
+          )}
         </div>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3 mb-5">

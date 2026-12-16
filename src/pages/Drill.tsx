@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Check, ChevronLeft, RotateCcw, Volume2, X } from 'lucide-react'
 import { db, useSettings } from '../db'
 import { shuffleArr } from '../lib/quiz'
-import { addActivity, recordStudy } from '../lib/progress'
+import { addActivity, recordStudy, srsApply } from '../lib/progress'
 import { speak } from '../lib/tts'
 import type { ID, Word } from '../types'
 import { Btn, Seg } from '../components/ui'
@@ -26,7 +26,7 @@ async function mark(id: ID, ok: boolean) {
  * - flash: 카드를 눌러 뒤집고 "알아요 / 헷갈려요". 헷갈린 카드는 뒤에서 다시 나온다
  * - choice: 4지선다. 틀린 단어는 끝난 뒤 다시 풀 수 있다
  */
-export default function Drill({ go, kind, ids, title, back }: { go: (r: Route) => void; kind: DrillKind; ids: ID[]; title: string; back?: { n: 'folder' | 'set'; id: ID } }) {
+export default function Drill({ go, kind, ids, title, back, cram }: { go: (r: Route) => void; kind: DrillKind; ids: ID[]; title: string; back?: { n: 'folder' | 'set'; id: ID }; cram?: boolean }) {
   const settings = useSettings()
   const [words, setWords] = useState<Map<ID, Word>>(new Map())
   const [pool, setPool] = useState<Word[]>([]) // 객관식 오답 보기 후보 (같은 언어 단어 전체)
@@ -90,6 +90,8 @@ export default function Drill({ go, kind, ids, title, back }: { go: (r: Route) =
   const judge = (ok: boolean) => {
     if (!w || !id) return
     mark(id, ok)
+    // 간격 반복: 처음 답한 결과만 일정에 반영 (헷갈린 뒤 다시 맞힌 건 그대로 내일 복습)
+    if (kind === 'flash' && !cram && !missed.includes(id) && !known.includes(id)) srsApply(id, ok)
     if (ok) { if (!missed.includes(id)) setKnown((k) => (k.includes(id) ? k : [...k, id])) }
     else {
       setMissed((m) => (m.includes(id) ? m : [...m, id]))
