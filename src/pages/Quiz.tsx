@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Check, ChevronLeft, ChevronRight, Eraser, Maximize2, Pen, Star, Triangle, Undo2, Volume2, X } from 'lucide-react'
+import { Check, ChevronLeft, ChevronRight, Eraser, LogOut, Maximize2, Pen, Star, Triangle, Undo2, Volume2, X } from 'lucide-react'
 import { db, saveSettings, useSettings } from '../db'
 import { gradeTyping } from '../lib/grader'
 import { buildItems, dirFor, promptAnswer, shuffleArr, isWrong } from '../lib/quiz'
@@ -25,6 +25,7 @@ interface Q {
   toggleStar: (id: ID) => void
   patch: (p: Partial<QuizSession>) => void
   finish: () => void
+  askExit: () => void
   say: (w: Word | undefined, rate?: number) => void
 }
 
@@ -106,6 +107,11 @@ export default function Quiz({ go }: { go: (r: Route) => void }) {
         await db.words.update(id, { starred })
         setWords((m) => new Map(m).set(id, { ...w, starred }))
       },
+      askExit: () => {
+        if (!confirm('시험에서 나갈까요? 진행 상황은 임시저장됩니다.')) return
+        localStorage.removeItem('inQuiz')
+        go(s.back ?? { n: 'home' })
+      },
       finish: async () => {
         const cur = sRef.current
         if (!cur || finishing.current) return
@@ -182,12 +188,13 @@ export default function Quiz({ go }: { go: (r: Route) => void }) {
       <div className="shrink-0 bg-white">
         <div className="flex items-center gap-2 px-4 h-13 py-2">
           <button
-            className="w-9 h-9 -ml-1.5 rounded-lg inline-flex items-center justify-center text-sub hover:text-ink hover:bg-black/[0.05] transition-colors"
-            onClick={exit}
+            className="h-10 pl-1.5 pr-3 -ml-2 rounded-lg inline-flex items-center gap-0.5 text-sm text-sub hover:text-ink hover:bg-black/[0.05] transition-colors"
+            onClick={q.askExit}
             title="나가기 (임시저장됨)"
             aria-label="나가기"
           >
-            <X size={19} strokeWidth={1.5} />
+            <ChevronLeft size={20} strokeWidth={1.5} />
+            <span>나가기</span>
           </button>
           <div className="min-w-0 font-semibold text-[17px] tracking-tight text-ink truncate">{s.title}</div>
           {s.input === 'pen' && (
@@ -470,6 +477,7 @@ function Sheet({ q, wide }: { q: Q; wide: boolean }) {
         </div>
       </div>
       <div className="shrink-0 flex items-center gap-2 px-4 py-2.5 bg-white border-t border-black/[0.06]">
+        <Btn small onClick={q.askExit}><LogOut size={14} strokeWidth={1.5} /><span>나가기</span></Btn>
         {pages > 1 && (<>
         <Btn small disabled={page === 0} onClick={() => goto(page - 1)}>
           <ChevronLeft size={15} strokeWidth={1.5} />
@@ -616,6 +624,7 @@ function Focus({ q }: { q: Q }) {
       )}
 
       <div className="shrink-0 flex flex-wrap items-center gap-2">
+        <Btn onClick={q.askExit} aria-label="나가기"><LogOut size={16} strokeWidth={1.5} /></Btn>
         <Btn disabled={i === 0} onClick={() => q.patch({ pos: i - 1 })} aria-label="이전">
           <ChevronLeft size={18} strokeWidth={1.5} />
         </Btn>

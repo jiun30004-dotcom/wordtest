@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ChevronLeft, ChevronRight, Eraser, Eye, Pen, Star, Trash2, Undo2, Volume2, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Eraser, Eye, LogOut, Pen, Star, Trash2, Undo2, Volume2, X } from 'lucide-react'
 import { db, saveSettings, useSettings } from '../db'
 import { shuffleArr } from '../lib/quiz'
 import { addActivity, recordStudy } from '../lib/progress'
@@ -95,11 +95,12 @@ export default function Study({ go, ids, title, back }: { go: (r: Route) => void
       <div className="shrink-0 bg-white">
         <div className="flex items-center gap-2 px-4 py-2">
           <button
-            className="w-9 h-9 -ml-1.5 rounded-lg inline-flex items-center justify-center text-sub hover:text-ink hover:bg-black/[0.05] transition-colors"
+            className="h-10 pl-1.5 pr-3 -ml-2 rounded-lg inline-flex items-center gap-0.5 text-sm text-sub hover:text-ink hover:bg-black/[0.05] transition-colors"
             onClick={exit}
             aria-label="나가기"
           >
-            <X size={19} strokeWidth={1.5} />
+            <ChevronLeft size={20} strokeWidth={1.5} />
+            <span>나가기</span>
           </button>
           <div className="min-w-0 font-semibold text-[17px] tracking-tight text-ink truncate">{title}</div>
           <div className="ml-auto shrink-0 text-xs font-medium text-sub tabular-nums px-2 py-1 rounded-md bg-[#F1F3F5]">{i + 1} / {N}</div>
@@ -181,6 +182,7 @@ export default function Study({ go, ids, title, back }: { go: (r: Route) => void
         </div>
 
         <div className="shrink-0 flex items-center gap-2">
+          <Btn onClick={exit}><LogOut size={16} strokeWidth={1.5} /><span>나가기</span></Btn>
           <Btn disabled={i === 0} onClick={() => goTo(i - 1)}><ChevronLeft size={18} strokeWidth={1.5} /></Btn>
           <button
             className="w-11 h-11 rounded-xl border border-black/[0.06] bg-white shadow-sm inline-flex items-center justify-center hover:bg-zinc-50 transition-colors"
