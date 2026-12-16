@@ -29,23 +29,25 @@ export default function TestLauncher({ words, allLabel, onRun, onStudy }: {
 
   return (
     <section className="rounded-2xl border border-black/[0.06] bg-white shadow-sm p-5 sm:p-6">
-      <div className="flex flex-wrap items-center gap-3 mb-5 pb-5 border-b border-black/[0.06]">
-        <div className="min-w-0 flex-1">
+      <div className="flex flex-col sm:flex-row sm:items-center gap-3 mb-5 pb-5 border-b border-black/[0.06]">
+        <div className="min-w-0 sm:flex-1">
           <div className="text-[17px] font-medium text-ink inline-flex items-center gap-2"><BookOpen size={17} strokeWidth={1.5} className="text-accent" />학습 모드</div>
           <div className="text-sm text-sub mt-0.5">플래시카드를 보면서 직접 써 보며 외웁니다. 채점은 없어요.</div>
           <div className="text-xs text-sub mt-1 tabular-nums">{studied.length ? `학습 기록: ${studied.length} / ${words.length}단어 써 봄 · 마지막 ${agoText(lastAt)}` : '아직 학습한 단어가 없어요'}</div>
         </div>
-        <Btn disabled={!words.length} onClick={() => onStudy(words, '학습')}>
+        <div className="grid grid-cols-2 sm:flex gap-2">
+        <Btn className="justify-between sm:justify-center" disabled={!words.length} onClick={() => onStudy(words, '학습')}>
           <span>전체 학습</span>
           <span className="text-xs px-2 py-0.5 rounded-md bg-[#F1F3F5] text-sub tabular-nums">{words.length}</span>
         </Btn>
-        <Btn disabled={!stars.length} onClick={() => onStudy(stars, '별표 학습')}>
+        <Btn className="justify-between sm:justify-center" disabled={!stars.length} onClick={() => onStudy(stars, '별표 학습')}>
           <Star size={15} strokeWidth={1.5} className="text-amber-500" />
           <span>별표 학습</span>
           <span className="text-xs px-2 py-0.5 rounded-md bg-[#F1F3F5] text-sub tabular-nums">{stars.length}</span>
         </Btn>
+        </div>
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+      <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3 mb-5">
         <span className="text-sm font-medium text-sub">시험 모드</span>
         <Seg
           value={mode}

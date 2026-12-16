@@ -106,10 +106,10 @@ export default function Study({ go, ids, title, back }: { go: (r: Route) => void
           <div className="ml-auto shrink-0 text-xs font-medium text-sub tabular-nums px-2 py-1 rounded-md bg-[#F1F3F5]">{i + 1} / {N}</div>
         </div>
         <div className="h-[3px] bg-accent-soft"><div className="h-[3px] bg-accent-brand transition-all duration-300" style={{ width: `${pct}%` }} /></div>
-        <div className="flex items-center gap-2 px-4 py-2.5 border-b border-black/[0.06] overflow-x-auto no-scrollbar">
+        <div className="flex items-center gap-2 px-4 py-2.5 border-b border-black/[0.06] flex-wrap">
           <Seg small value={how} onChange={setHow} options={[{ v: 'see', label: '보고 쓰기' }, { v: 'recall', label: '외워서 쓰기' }]} />
           <Toggle small on={shuffle} onChange={reorder} label="순서 섞기" shortLabel="섞기" />
-          <div className="ml-auto pl-2 flex items-center gap-1.5 shrink-0">
+          <div className="sm:ml-auto flex items-center gap-1.5">
             <Seg
               small value={tool} onChange={setTool}
               options={[

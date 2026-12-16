@@ -45,13 +45,14 @@ export default function SetPage({ id, go }: { id: ID; go: (r: Route) => void }) 
           <Btn
             small
             ghost
+            title="세트 이름 바꾸기"
             onClick={() => {
               const n = prompt('세트 이름', set.name)
               if (n?.trim()) db.sets.update(id, { name: n.trim() })
             }}
           >
-            <Pencil size={15} strokeWidth={1.5} />
-            <span>이름</span>
+            <Pencil size={16} strokeWidth={1.5} />
+            <span className="hidden sm:inline">이름</span>
           </Btn>
         }
       />
@@ -110,7 +111,7 @@ export default function SetPage({ id, go }: { id: ID; go: (r: Route) => void }) 
                     </div>
                     <div className={`flex items-center shrink-0 ${showEx && w.example ? '-my-1' : ''}`}>
                       <button
-                        className="w-8 h-8 rounded-lg inline-flex items-center justify-center hover:bg-black/[0.04] transition-colors"
+                        className="w-9 h-9 rounded-lg inline-flex items-center justify-center hover:bg-black/[0.04] transition-colors"
                         title="별표"
                         aria-label="별표"
                         onClick={() => db.words.update(w.id!, { starred: w.starred ? 0 : 1 })}
@@ -118,7 +119,7 @@ export default function SetPage({ id, go }: { id: ID; go: (r: Route) => void }) 
                         <Star size={16} strokeWidth={1.5} className={w.starred ? 'text-amber-500 fill-amber-500' : 'text-zinc-300'} />
                       </button>
                       <button
-                        className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-sub hover:text-ink hover:bg-black/[0.04] transition-colors"
+                        className="w-9 h-9 rounded-lg inline-flex items-center justify-center text-sub hover:text-ink hover:bg-black/[0.04] transition-colors"
                         title="발음"
                         aria-label="발음"
                         onClick={() => speak(w.foreign, w.lang, settings.enVoice)}
@@ -126,7 +127,7 @@ export default function SetPage({ id, go }: { id: ID; go: (r: Route) => void }) 
                         <Volume2 size={16} strokeWidth={1.5} />
                       </button>
                       <button
-                        className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-sub hover:text-ink hover:bg-black/[0.04] transition-colors"
+                        className="w-9 h-9 rounded-lg inline-flex items-center justify-center text-sub hover:text-ink hover:bg-black/[0.04] transition-colors"
                         title="수정"
                         aria-label="수정"
                         onClick={() => setEditing(w.id!)}

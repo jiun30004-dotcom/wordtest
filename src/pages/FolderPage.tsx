@@ -132,13 +132,13 @@ export default function FolderPage({ id, go }: { id: ID; go: (r: Route) => void 
         onBack={() => go({ n: 'home' })}
         right={
           <>
-            <Btn small ghost onClick={rename}>
-              <Pencil size={15} strokeWidth={1.5} />
-              <span>이름</span>
+            <Btn small ghost onClick={rename} title="폴더 이름 바꾸기">
+              <Pencil size={16} strokeWidth={1.5} />
+              <span className="hidden sm:inline">이름</span>
             </Btn>
-            <Btn small ghost danger onClick={remove}>
-              <Trash2 size={15} strokeWidth={1.5} />
-              <span>삭제</span>
+            <Btn small ghost danger onClick={remove} title="폴더 삭제">
+              <Trash2 size={16} strokeWidth={1.5} />
+              <span className="hidden sm:inline">삭제</span>
             </Btn>
           </>
         }
@@ -148,7 +148,7 @@ export default function FolderPage({ id, go }: { id: ID; go: (r: Route) => void 
         <TestLauncher words={words} allLabel="폴더 전체 시험" onRun={run} onStudy={study} />
 
         <section>
-          <div className="flex items-center justify-between mb-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
             <h2 className="text-[17px] font-semibold tracking-tight text-ink">
               세트 <span className="text-sub font-normal ml-1 tabular-nums">{q ? `${sets.length} / ${rawSets.length}` : rawSets.length}</span>
             </h2>

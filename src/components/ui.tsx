@@ -36,7 +36,7 @@ export function Seg<T extends string>({ value, options, onChange, small, disable
   value: T; options: { v: T; label: ReactNode }[]; onChange: (v: T) => void; small?: boolean; disabled?: boolean; className?: string
 }) {
   return (
-    <div className={`inline-flex items-center bg-[#F1F3F5] border border-black/[0.03] ${small ? 'p-0.5 rounded-lg' : 'p-1 rounded-xl'} ${disabled ? 'opacity-40 pointer-events-none' : ''} ${className}`}>
+    <div className={`flex max-w-full items-center bg-[#F1F3F5] border border-black/[0.03] ${small ? 'w-fit p-0.5 rounded-lg' : 'w-full sm:w-fit p-1 rounded-xl'} ${disabled ? 'opacity-40 pointer-events-none' : ''} ${className}`}>
       {options.map((o) => {
         const active = value === o.v
         return (
@@ -45,7 +45,7 @@ export function Seg<T extends string>({ value, options, onChange, small, disable
             onClick={() => onChange(o.v)}
             onPointerUp={blurOnPointer}
             className={`inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-all duration-150 ${
-              small ? 'px-2 sm:px-3 h-8 text-[13px] sm:text-sm rounded-md' : 'px-4 h-9 text-base rounded-lg'
+              small ? 'px-2 sm:px-3 h-8 text-[13px] sm:text-sm rounded-md' : 'flex-1 sm:flex-none px-2 sm:px-4 h-10 sm:h-9 text-[15px] sm:text-base rounded-lg'
             } ${active ? 'bg-white text-accent-ink font-medium shadow-xs' : 'text-sub hover:text-ink'}`}
           >
             {o.label}
@@ -82,7 +82,7 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
         <div className="flex items-center mb-5">
           <h2 className="font-semibold text-lg tracking-tight text-ink">{title}</h2>
           <button
-            className="ml-auto w-8 h-8 rounded-lg inline-flex items-center justify-center text-sub hover:text-ink hover:bg-black/[0.05] transition-colors"
+            className="ml-auto w-10 h-10 -mr-2 rounded-lg inline-flex items-center justify-center text-sub hover:text-ink hover:bg-black/[0.05] transition-colors"
             onClick={onClose}
             aria-label="닫기"
           >
@@ -111,18 +111,18 @@ export function Header({ title, onBack, right, sub }: { title: string; onBack?: 
       <div className="max-w-4xl mx-auto flex items-center gap-2.5 px-5 sm:px-6 h-14 sm:h-16">
         {onBack && (
           <button
-            className="w-9 h-9 -ml-2 rounded-lg inline-flex items-center justify-center text-sub hover:text-ink hover:bg-black/[0.05] transition-colors shrink-0"
+            className="w-10 h-10 -ml-2.5 rounded-lg inline-flex items-center justify-center text-sub hover:text-ink hover:bg-black/[0.05] transition-colors shrink-0"
             onClick={onBack}
             aria-label="뒤로"
           >
             <ChevronLeft size={20} strokeWidth={1.5} />
           </button>
         )}
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <div className="font-semibold text-[18px] tracking-tight text-ink truncate">{title}</div>
-          {sub && <div className="text-xs text-sub truncate mt-0.5 flex items-center gap-1.5">{sub}</div>}
+          {sub && <div className="text-xs text-sub mt-0.5 flex items-center gap-1.5 whitespace-nowrap overflow-hidden">{sub}</div>}
         </div>
-        <div className="ml-auto flex items-center gap-1 shrink-0">{right}</div>
+        <div className="flex items-center gap-1 shrink-0">{right}</div>
       </div>
     </div>
   )

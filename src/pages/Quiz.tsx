@@ -188,7 +188,7 @@ export default function Quiz({ go }: { go: (r: Route) => void }) {
       <div className="shrink-0 bg-white">
         <div className="flex items-center gap-2 px-4 h-13 py-2">
           <button
-            className="h-10 pl-1.5 pr-3 -ml-2 rounded-lg inline-flex items-center gap-0.5 text-sm text-sub hover:text-ink hover:bg-black/[0.05] transition-colors"
+            className="h-10 pl-1.5 pr-3 -ml-2 shrink-0 whitespace-nowrap rounded-lg inline-flex items-center gap-0.5 text-sm text-sub hover:text-ink hover:bg-black/[0.05] transition-colors"
             onClick={q.askExit}
             title="나가기 (임시저장됨)"
             aria-label="나가기"
@@ -196,7 +196,7 @@ export default function Quiz({ go }: { go: (r: Route) => void }) {
             <ChevronLeft size={20} strokeWidth={1.5} />
             <span>나가기</span>
           </button>
-          <div className="min-w-0 font-semibold text-[17px] tracking-tight text-ink truncate">{s.title}</div>
+          <div className="min-w-0 flex-1 font-semibold text-[17px] tracking-tight text-ink truncate">{s.title}</div>
           {s.input === 'pen' && (
             <div className="sm:hidden ml-auto flex items-center gap-0.5 shrink-0">
               <Seg
@@ -477,19 +477,19 @@ function Sheet({ q, wide }: { q: Q; wide: boolean }) {
         </div>
       </div>
       <div className="shrink-0 flex items-center gap-2 px-4 py-2.5 bg-white border-t border-black/[0.06]">
-        <Btn small onClick={q.askExit}><LogOut size={14} strokeWidth={1.5} /><span>나가기</span></Btn>
+        <Btn small title="나가기" className="shrink-0" onClick={q.askExit}><LogOut size={15} strokeWidth={1.5} /><span className="hidden sm:inline">나가기</span></Btn>
         {pages > 1 && (<>
-        <Btn small disabled={page === 0} onClick={() => goto(page - 1)}>
+        <Btn small title="이전 페이지" className="shrink-0" disabled={page === 0} onClick={() => goto(page - 1)}>
           <ChevronLeft size={15} strokeWidth={1.5} />
-          <span>이전</span>
+          <span className="hidden sm:inline">이전</span>
         </Btn>
-        <div className="text-xs font-medium text-sub tabular-nums w-14 text-center">{page + 1} / {pages}</div>
-        <Btn small disabled={isLast} onClick={() => goto(page + 1)}>
-          <span>다음</span>
+        <div className="text-xs font-medium text-sub tabular-nums min-w-10 sm:w-14 text-center whitespace-nowrap">{page + 1} / {pages}</div>
+        <Btn small title="다음 페이지" className="shrink-0" disabled={isLast} onClick={() => goto(page + 1)}>
+          <span className="hidden sm:inline">다음</span>
           <ChevronRight size={15} strokeWidth={1.5} />
         </Btn>
         </>)}
-        <div className="ml-auto flex gap-2">
+        <div className="ml-auto flex gap-2 shrink-0">
           {!allRev ? (
             <Btn primary onClick={() => q.reveal(idxs)}>정답 보기</Btn>
           ) : isLast ? (

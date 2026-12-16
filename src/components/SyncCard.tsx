@@ -76,9 +76,9 @@ export default function SyncCard() {
               <input
                 type="email" required autoComplete="email" inputMode="email" placeholder="이메일 주소"
                 value={email} onChange={(e) => setEmail(e.target.value)}
-                className={`${inputCls} flex-1 min-w-[220px]`}
+                className={`${inputCls} flex-1 min-w-0 sm:min-w-[220px]`}
               />
-              <Btn primary disabled={busy || !email.trim()}>로그인 메일 받기</Btn>
+              <Btn primary className="w-full sm:w-auto" disabled={busy || !email.trim()}>로그인 메일 받기</Btn>
             </form>
           ) : (
             <form
