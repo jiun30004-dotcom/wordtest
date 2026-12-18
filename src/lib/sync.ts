@@ -262,7 +262,8 @@ export async function verifyCode(email: string, token: string) {
 /** 로그아웃해도 이 기기의 단어는 남는다. 다른 계정으로 로그인하면 그 계정에 합쳐진다 */
 export async function signOut() {
   await syncNow().catch(() => {})
-  await supabase!.auth.signOut()
+  // 기본값(global)은 같은 계정의 모든 기기를 로그아웃시킨다 → 이 기기만
+  await supabase!.auth.signOut({ scope: 'local' })
   set({ session: null, lastSyncedAt: null })
 }
 

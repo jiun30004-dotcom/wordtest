@@ -103,7 +103,7 @@ export default function SyncCard() {
             </form>
           )}
           {pwSaved && <div role="status" className="text-sm text-accent-ink mt-2.5">비밀번호를 저장했습니다. 홈 화면 앱에서 이 이메일과 비밀번호로 로그인하세요.</div>}
-          <div className="text-xs text-sub mt-2.5">로그아웃해도 이 기기에 있는 단어는 지워지지 않습니다.</div>
+          <div className="text-xs text-sub mt-2.5">이 기기에서만 로그아웃되며, 이 기기에 있는 단어는 지워지지 않습니다.</div>
         </>
       ) : (
         <>
