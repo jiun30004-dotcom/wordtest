@@ -221,7 +221,6 @@ export default function Drill({ go, kind, ids, title, back, cram }: { go: (r: Ro
               <Btn className="h-14 text-[18px]" disabled={!flipped} onClick={() => knowIt(false)}><X size={20} strokeWidth={1.75} className="text-bad" /><span>헷갈려요</span></Btn>
               <Btn primary className="h-14 text-[18px]" disabled={!flipped} onClick={() => knowIt(true)}><Check size={20} strokeWidth={1.75} /><span>알아요</span></Btn>
             </div>
-            {!flipped && <div className="shrink-0 -mt-2 text-center text-xs text-sub">카드를 눌러 정답을 확인하면 고를 수 있어요</div>}
           </>
         ) : (
           <>

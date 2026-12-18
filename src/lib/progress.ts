@@ -58,13 +58,6 @@ export async function recordStudy(id: string) {
     await db.kv.put({ key: 'studied', value: log })
   })
 }
-export function useStudyLog(): StudyLog {
-  return useLiveQuery(async () => ((await db.kv.get('studied'))?.value ?? {}) as StudyLog, []) ?? {}
-}
-export function agoText(t: number): string {
-  const days = Math.round((new Date(dayKey()).getTime() - new Date(dayKey(new Date(t))).getTime()) / 86400000)
-  return days <= 0 ? '오늘' : days === 1 ? '어제' : `${days}일 전`
-}
 
 /* ---------- 간격 반복 (카드 암기, 이 기기에만 저장) ---------- */
 /** 박스 번호별 다음 복습까지의 일수. 알아요면 한 칸 올라가고, 헷갈려요면 처음(내일)으로 돌아간다 */
