@@ -11,6 +11,7 @@ import type { Route } from '../App'
 export default function Result({ go }: { go: (r: Route) => void }) {
   const [s, setS] = useState<QuizSession | null>(null)
   const [words, setWords] = useState<Map<ID, Word>>(new Map())
+  const [pick] = useState(() => Math.random())
   const { today, streak } = useActivity()
 
   useEffect(() => {
@@ -31,7 +32,8 @@ export default function Result({ go }: { go: (r: Route) => void }) {
   const wrongIds = wrong.map(({ it }) => it.wordId)
   const pct = done.length ? Math.round((ok / done.length) * 100) : 0
   const pose = pct === 100 && done.length > 0 ? 'perfect' : pct < 60 ? 'confused' : 'streak'
-  const cheer = pose === 'perfect' ? '만점이에요!' : pose === 'confused' ? '헷갈리는 단어가 많았어요. 다시 해 봐요!' : '잘했어요! 조금만 더 하면 만점!'
+  const lines = CHEERS[pose]
+  const cheer = lines[Math.floor(pick * lines.length)]
   const backLabel = s.back?.n === 'set' ? '세트로' : s.back?.n === 'folder' ? '폴더로' : '홈으로'
   const leave = async () => { await clearSession(); go(s.back ?? { n: 'home' }) }
 
@@ -47,7 +49,10 @@ export default function Result({ go }: { go: (r: Route) => void }) {
       <div className="max-w-4xl mx-auto px-5 sm:px-6 py-6 sm:py-8 space-y-6">
         <div className="flex items-center gap-3 px-1 -mb-2">
           <Mascot pose={pose} className="-my-2 w-[96px] h-[96px] sm:w-[120px] sm:h-[120px]" />
-          <div className="text-lg sm:text-xl font-semibold tracking-tight text-ink">{cheer}</div>
+          <div className="relative min-w-0 rounded-2xl rounded-bl-md bg-white border border-black/[0.06] shadow-sm px-4 py-2.5">
+            <div className="text-xs font-semibold text-accent">워디</div>
+            <div className="text-[17px] sm:text-lg font-semibold tracking-tight text-ink mt-0.5 break-keep">{cheer}</div>
+          </div>
         </div>
         <div className="rounded-2xl border border-black/[0.06] bg-white shadow-sm overflow-hidden">
           <div className="px-5 sm:px-6 pt-5 pb-4 border-b border-black/[0.06]">
@@ -139,3 +144,10 @@ export default function Result({ go }: { go: (r: Route) => void }) {
     </>
   )
 }
+
+/** 결과 화면에서 워디가 하는 말 (결과에 따라 하나를 골라 보여 준다) */
+const CHEERS = {
+  perfect: ['만점이에요! 워디가 박수 칠게요 👏', '완벽해요! 오늘의 단어왕이에요', '하나도 안 틀렸어요! 정말 대단해요'],
+  streak: ['잘했어요! 조금만 더 하면 만점이에요', '좋아요! 틀린 것만 한 번 더 보면 완벽해요', '많이 늘었어요! 워디가 응원할게요'],
+  confused: ['괜찮아요, 헷갈리는 건 당연해요. 한 번 더 써 봐요!', '틀린 단어가 오늘 외울 단어예요. 워디랑 다시 해 봐요', '천천히 다시 써 보면 금방 외워져요!'],
+} as const
