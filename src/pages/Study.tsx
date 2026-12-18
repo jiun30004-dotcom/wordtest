@@ -7,6 +7,7 @@ import { speak } from '../lib/tts'
 import type { ID, Stroke, Word } from '../types'
 import HandCanvas, { PEN_SIZES } from '../components/HandCanvas'
 import { Btn, Seg, Toggle, isIPad } from '../components/ui'
+import { EmptyState } from '../components/Mascot'
 import type { Route } from '../App'
 
 type How = 'see' | 'recall'
@@ -86,7 +87,7 @@ export default function Study({ go, ids, title, back }: { go: (r: Route) => void
   const pct = N ? ((i + 1) / N) * 100 : 0
 
   if (!loaded) return <div className="p-6 text-sub">불러오는 중…</div>
-  if (!N) return <div className="p-6 text-sub">학습할 단어가 없습니다. <button className="underline" onClick={exit}>돌아가기</button></div>
+  if (!N) return <div className="p-6 max-w-md mx-auto"><EmptyState>학습할 단어가 없습니다. <button className="underline" onClick={exit}>돌아가기</button></EmptyState></div>
   if (!w) return <div className="p-6 text-sub">불러오는 중…</div>
 
   return (

@@ -5,6 +5,7 @@ import { db, deleteFolder, deleteSet, saveSettings, useSettings } from '../db'
 import { startQuiz } from '../lib/quiz'
 import type { ID, Mode } from '../types'
 import { Btn, Field, Header, Modal, Seg, inputCls } from '../components/ui'
+import { EmptyState } from '../components/Mascot'
 import TestLauncher from '../components/TestLauncher'
 import CsvImport from '../components/CsvImport'
 import type { Route } from '../App'
@@ -197,9 +198,9 @@ export default function FolderPage({ id, go }: { id: ID; go: (r: Route) => void 
           )}
 
           {sets.length === 0 ? (
-            <div className="text-center text-sm text-sub py-14 bg-white/70 border border-dashed border-black/[0.1] rounded-2xl">
+            <EmptyState pose={q ? 'confused' : 'sleep'}>
               {q ? '검색 결과가 없습니다.' : '세트가 없습니다.'}
-            </div>
+            </EmptyState>
           ) : (
             <>
               {groups.length > 1 && (

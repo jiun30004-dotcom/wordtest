@@ -5,6 +5,7 @@ import { STAGES, useActivity } from '../lib/progress'
 import { clearSession, isWrong, loadSession, promptAnswer, startQuiz } from '../lib/quiz'
 import type { ID, QuizSession, Word } from '../types'
 import { Btn, Header } from '../components/ui'
+import { Mascot } from '../components/Mascot'
 import type { Route } from '../App'
 
 export default function Result({ go }: { go: (r: Route) => void }) {
@@ -29,6 +30,8 @@ export default function Result({ go }: { go: (r: Route) => void }) {
   const starred = [...new Set(done.map(({ it }) => it.wordId))].filter((id) => words.get(id)?.starred)
   const wrongIds = wrong.map(({ it }) => it.wordId)
   const pct = done.length ? Math.round((ok / done.length) * 100) : 0
+  const pose = pct === 100 && done.length > 0 ? 'perfect' : pct < 60 ? 'confused' : 'streak'
+  const cheer = pose === 'perfect' ? '만점이에요!' : pose === 'confused' ? '헷갈리는 단어가 많았어요. 다시 해 봐요!' : '잘했어요! 조금만 더 하면 만점!'
   const backLabel = s.back?.n === 'set' ? '세트로' : s.back?.n === 'folder' ? '폴더로' : '홈으로'
   const leave = async () => { await clearSession(); go(s.back ?? { n: 'home' }) }
 
@@ -42,6 +45,10 @@ export default function Result({ go }: { go: (r: Route) => void }) {
     <>
       <Header title="결과" sub={s.title} onBack={leave} />
       <div className="max-w-4xl mx-auto px-5 sm:px-6 py-6 sm:py-8 space-y-6">
+        <div className="flex items-center gap-3 px-1 -mb-2">
+          <Mascot pose={pose} className="-my-2 w-[96px] h-[96px] sm:w-[120px] sm:h-[120px]" />
+          <div className="text-lg sm:text-xl font-semibold tracking-tight text-ink">{cheer}</div>
+        </div>
         <div className="rounded-2xl border border-black/[0.06] bg-white shadow-sm overflow-hidden">
           <div className="px-5 sm:px-6 pt-5 pb-4 border-b border-black/[0.06]">
             <div className="flex items-baseline justify-between">
@@ -72,7 +79,7 @@ export default function Result({ go }: { go: (r: Route) => void }) {
         </div>
 
         <div className="rounded-2xl border border-black/[0.06] bg-white shadow-sm px-5 sm:px-6 py-4 flex flex-wrap items-center gap-x-6 gap-y-2 text-[15px]">
-          <span className="text-ink">{pct === 100 && done.length > 0 ? '🎉 만점!' : (s.grew ?? 0) > 0 ? STAGES[1].emoji : '👍'} {(s.grew ?? 0) > 0 ? <><b className="font-semibold">{s.grew}단어</b>가 한 단계 자랐어요</> : '꾸준히 하면 단어가 자라요'}</span>
+          <span className="text-ink">{(s.grew ?? 0) > 0 ? `${STAGES[1].emoji} ` : ''}{(s.grew ?? 0) > 0 ? <><b className="font-semibold">{s.grew}단어</b>가 한 단계 자랐어요</> : '꾸준히 하면 단어가 자라요'}</span>
           <span className="text-sub tabular-nums">🔥 {streak}일 연속 · 오늘 {today}단어</span>
         </div>
 

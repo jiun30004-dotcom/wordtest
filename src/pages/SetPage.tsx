@@ -6,6 +6,7 @@ import { speak } from '../lib/tts'
 import { startQuiz } from '../lib/quiz'
 import type { ID, Mode, Word } from '../types'
 import { Btn, Header, Seg, Toggle, inputCls } from '../components/ui'
+import { EmptyState } from '../components/Mascot'
 import TestLauncher from '../components/TestLauncher'
 import type { Route } from '../App'
 
@@ -140,9 +141,9 @@ export default function SetPage({ id, go }: { id: ID; go: (r: Route) => void }) 
               )}
             </div>
           ) : (
-            <div className="text-center text-sm text-sub py-14 bg-white/70 border border-dashed border-black/[0.1] rounded-2xl">
+            <EmptyState>
               표시할 단어가 없습니다.
-            </div>
+            </EmptyState>
           )}
           <QuickAdd set={set} lang={folder.lang} />
         </div>

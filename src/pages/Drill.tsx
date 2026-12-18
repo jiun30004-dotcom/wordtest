@@ -6,6 +6,7 @@ import { addActivity, recordStudy, srsApply } from '../lib/progress'
 import { speak } from '../lib/tts'
 import type { ID, Word } from '../types'
 import { Btn, Seg } from '../components/ui'
+import { EmptyState, Mascot } from '../components/Mascot'
 import type { Route } from '../App'
 
 export type DrillKind = 'flash' | 'choice'
@@ -116,7 +117,7 @@ export default function Drill({ go, kind, ids, title, back, cram }: { go: (r: Ro
   const pct = list.length ? Math.min(100, (pos / list.length) * 100) : 0
 
   if (!loaded) return <div className="p-6 text-sub">불러오는 중…</div>
-  if (!list.length) return <div className="p-6 text-sub">학습할 단어가 없습니다. <button className="underline" onClick={exit}>돌아가기</button></div>
+  if (!list.length) return <div className="p-6 max-w-md mx-auto"><EmptyState>학습할 단어가 없습니다. <button className="underline" onClick={exit}>돌아가기</button></EmptyState></div>
 
   const header = (
     <div className="shrink-0 bg-white">
@@ -144,8 +145,9 @@ export default function Drill({ go, kind, ids, title, back, cram }: { go: (r: Ro
       <div className="fixed inset-0 flex flex-col bg-[#F7F8FA] safe-t safe-b">
         {header}
         <div className="flex-1 min-h-0 overflow-auto p-4 sm:p-5 max-w-xl w-full mx-auto">
-          <div className="rounded-2xl border border-black/[0.06] bg-white shadow-sm p-6 text-center">
-            <div className="text-2xl font-semibold tracking-tight text-ink">{missed.length === 0 ? '🎉 모두 알고 있어요!' : '한 바퀴 끝!'}</div>
+          <div className="rounded-2xl border border-black/[0.06] bg-white shadow-sm p-6 pt-4 text-center">
+            <Mascot pose={missed.length === 0 ? 'perfect' : missed.length > known.length ? 'confused' : 'streak'} size={140} className="mx-auto" />
+            <div className="mt-1 text-2xl font-semibold tracking-tight text-ink">{missed.length === 0 ? '모두 알고 있어요!' : '한 바퀴 끝!'}</div>
             <div className="mt-2 text-sub tabular-nums">
               처음부터 안 단어 <b className="text-ink">{known.length}</b> / {total}
               {missed.length > 0 && <> · 헷갈린 단어 <b className="text-bad">{missed.length}</b></>}

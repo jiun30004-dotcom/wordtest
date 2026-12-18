@@ -5,6 +5,7 @@ import { db } from '../db'
 import type { ID, Lang } from '../types'
 import { Btn, Field, Header, Modal, Seg, inputCls } from '../components/ui'
 import CsvImport from '../components/CsvImport'
+import { EmptyState } from '../components/Mascot'
 import { Greeting, StreakCard } from '../components/Progress'
 import { clearSession, loadSession } from '../lib/quiz'
 import type { Route } from '../App'
@@ -86,9 +87,9 @@ export default function Home({ go }: { go: (r: Route) => void }) {
         </div>
 
         {shown.length === 0 ? (
-          <div className="text-center text-sm text-sub py-20 px-6 bg-white/70 border border-dashed border-black/[0.1] rounded-2xl">
+          <EmptyState pose="cards" className="py-12">
             폴더가 없습니다. 폴더를 만들거나 CSV를 업로드하세요.
-          </div>
+          </EmptyState>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2">
             {shown.map((f) => {
