@@ -10,9 +10,9 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['apple-touch-icon.png', 'favicon.svg'],
       manifest: {
-        name: '단어 암기 테스트',
-        short_name: '단어시험',
-        description: '미니멀 단어 암기 테스트',
+        name: '써보카',
+        short_name: '써보카',
+        description: '손으로 써 보며 외우는 단어장',
         start_url: './',
         scope: './',
         display: 'standalone',

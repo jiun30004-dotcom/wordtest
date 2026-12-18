@@ -1,4 +1,4 @@
-# 단어 암기 테스트 (PWA)
+# 써보카 (PWA)
 
 React + Vite + TypeScript + Tailwind + Dexie(IndexedDB) + vite-plugin-pwa
 

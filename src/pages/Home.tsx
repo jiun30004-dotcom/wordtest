@@ -30,7 +30,7 @@ export default function Home({ go }: { go: (r: Route) => void }) {
   return (
     <>
       <Header
-        title="단어 암기 테스트"
+        title="써보카"
         right={
           <button
             className="w-9 h-9 rounded-lg inline-flex items-center justify-center text-sub hover:text-ink hover:bg-black/[0.05] transition-colors"
