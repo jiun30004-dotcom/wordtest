@@ -137,8 +137,8 @@ export default function Settings({ go }: { go: (r: Route) => void }) {
           </Row>
         </div>
 
-        <Btn primary onClick={doSave} className="w-full justify-center">저장하기</Btn>
-        {dirty && <div className="h-20" />}
+        {/* 바꾼 내용이 있으면 화면 아래 저장 바가 대신 나온다 → 저장하기 버튼은 항상 하나만 */}
+        {dirty ? <div className="h-20" /> : <Btn primary onClick={doSave} className="w-full justify-center">저장하기</Btn>}
         {msg && (
           <div className="text-sm font-medium text-ink rounded-xl bg-white border border-black/[0.06] shadow-sm px-4 py-3">
             {msg}
