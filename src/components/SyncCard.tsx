@@ -1,8 +1,10 @@
 import { useState } from 'react'
-import { Cloud, CloudOff, LogOut, RefreshCw } from 'lucide-react'
-import { sendCode, signOut, syncConfigured, syncNow, useSync, verifyCode } from '../lib/sync'
+import { Cloud, CloudOff, KeyRound, LogOut, RefreshCw } from 'lucide-react'
+import { sendCode, setPassword, signInWithPassword, signOut, syncConfigured, syncNow, useSync, verifyCode } from '../lib/sync'
 import { koError } from '../lib/errors'
 import { Btn, inputCls } from './ui'
+
+const MIN_PW = 8
 
 const ago = (t: number) => {
   const s = Math.round((Date.now() - t) / 1000)
@@ -12,7 +14,7 @@ const ago = (t: number) => {
   return new Date(t).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 }
 
-/** 설정 화면의 기기 간 동기화 (이메일 코드 로그인) */
+/** 설정 화면의 기기 간 동기화 (비밀번호 또는 메일 로그인) */
 export default function SyncCard() {
   const s = useSync()
   const [email, setEmail] = useState('')
@@ -20,12 +22,24 @@ export default function SyncCard() {
   const [sent, setSent] = useState(false)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
+  const [byMail, setByMail] = useState(false)
+  const [pw, setPw] = useState('')
+  const [pw2, setPw2] = useState('')
+  const [pwOpen, setPwOpen] = useState(false)
+  const [pwSaved, setPwSaved] = useState(false)
 
   if (!syncConfigured) return null
 
   const run = async (fn: () => Promise<void>) => {
     setBusy(true); setErr('')
     try { await fn() } catch (e: any) { setErr(koError(e)) } finally { setBusy(false) }
+  }
+
+  const closePw = () => { setPwOpen(false); setPw(''); setPw2(''); setErr('') }
+  const savePw = () => {
+    if (pw.length < MIN_PW) { setErr(`비밀번호는 ${MIN_PW}자 이상으로 정해 주세요.`); return }
+    if (pw !== pw2) { setErr('두 비밀번호가 서로 다릅니다.'); return }
+    run(async () => { await setPassword(pw); closePw(); setPwSaved(true) })
   }
 
   return (
@@ -56,11 +70,39 @@ export default function SyncCard() {
               <RefreshCw size={15} strokeWidth={1.5} className={s.status === 'syncing' ? 'animate-spin' : ''} />
               <span>지금 동기화</span>
             </Btn>
-            <Btn small ghost onClick={() => run(signOut)} disabled={busy}>
+            {!pwOpen && (
+              <Btn small onClick={() => { setPwOpen(true); setPwSaved(false); setErr('') }} disabled={busy}>
+                <KeyRound size={15} strokeWidth={1.5} />
+                <span>비밀번호 설정</span>
+              </Btn>
+            )}
+            <Btn small ghost onClick={() => run(async () => { await signOut(); closePw(); setPwSaved(false); setSent(false); setCode(''); setByMail(false) })} disabled={busy}>
               <LogOut size={15} strokeWidth={1.5} />
               <span>로그아웃</span>
             </Btn>
           </div>
+          {pwOpen && (
+            <form className="mt-4 max-w-sm" onSubmit={(e) => { e.preventDefault(); savePw() }}>
+              <div className="text-sm text-sub mb-2.5 leading-relaxed">
+                비밀번호를 정하면 홈 화면 앱이나 다른 기기에서 메일 없이 로그인할 수 있습니다. 이미 정했다면 새 비밀번호로 바뀝니다.
+              </div>
+              {/* 비밀번호 관리자가 어느 계정인지 알 수 있게 */}
+              <input type="email" autoComplete="username" value={s.session.user.email ?? ''} readOnly hidden />
+              <input
+                autoFocus type="password" required autoComplete="new-password" aria-label="새 비밀번호" placeholder={`새 비밀번호 (${MIN_PW}자 이상)`}
+                value={pw} onChange={(e) => setPw(e.target.value)} className={inputCls}
+              />
+              <input
+                type="password" required autoComplete="new-password" aria-label="새 비밀번호 확인" placeholder="한 번 더 입력"
+                value={pw2} onChange={(e) => setPw2(e.target.value)} className={`${inputCls} mt-2`}
+              />
+              <div className="flex gap-2 mt-2.5">
+                <Btn primary disabled={busy || !pw || !pw2}>저장</Btn>
+                <Btn ghost onClick={closePw}>취소</Btn>
+              </div>
+            </form>
+          )}
+          {pwSaved && <div role="status" className="text-sm text-accent-ink mt-2.5">비밀번호를 저장했습니다. 홈 화면 앱에서 이 이메일과 비밀번호로 로그인하세요.</div>}
           <div className="text-xs text-sub mt-2.5">로그아웃해도 이 기기에 있는 단어는 지워지지 않습니다.</div>
         </>
       ) : (
@@ -68,7 +110,23 @@ export default function SyncCard() {
           <div className="text-sm text-sub mt-2 leading-relaxed">
             이메일로 로그인하면 맥·아이패드·폰의 단어가 자동으로 맞춰집니다. 이 기기에 있는 단어는 로그인할 때 계정으로 합쳐집니다.
           </div>
-          {!sent ? (
+          {!byMail ? (
+            <form
+              className="mt-3 max-w-sm"
+              onSubmit={(e) => { e.preventDefault(); run(async () => { await signInWithPassword(email.trim(), pw); setPw('') }) }}
+            >
+              <input
+                type="email" required autoComplete="username" inputMode="email" aria-label="이메일 주소" placeholder="이메일 주소"
+                value={email} onChange={(e) => setEmail(e.target.value)} className={inputCls}
+              />
+              <input
+                type="password" required autoComplete="current-password" aria-label="비밀번호" placeholder="비밀번호"
+                value={pw} onChange={(e) => setPw(e.target.value)} className={`${inputCls} mt-2`}
+              />
+              <Btn primary className="w-full mt-2.5" disabled={busy || !email.trim() || !pw}>로그인</Btn>
+              <Btn ghost small className="w-full mt-1.5" onClick={() => { setByMail(true); setPw(''); setErr('') }}>처음이거나 비밀번호를 잊었어요</Btn>
+            </form>
+          ) : !sent ? (
             <form
               className="flex flex-wrap gap-2 mt-3"
               onSubmit={(e) => { e.preventDefault(); if (email.trim()) run(async () => { await sendCode(email.trim()); setSent(true) }) }}
@@ -79,6 +137,10 @@ export default function SyncCard() {
                 className={`${inputCls} flex-1 min-w-0 sm:min-w-[220px]`}
               />
               <Btn primary className="w-full sm:w-auto" disabled={busy || !email.trim()}>로그인 메일 받기</Btn>
+              <div className="w-full text-sm text-sub leading-relaxed">
+                메일의 링크는 사파리·크롬에서 열립니다. 거기서 로그인한 뒤 <b className="font-medium text-ink">비밀번호 설정</b>을 해 두면 홈 화면 앱에서도 로그인할 수 있습니다.
+              </div>
+              <Btn ghost small onClick={() => { setByMail(false); setErr('') }}>비밀번호로 로그인</Btn>
             </form>
           ) : (
             <form
@@ -97,6 +159,7 @@ export default function SyncCard() {
                 />
                 <Btn primary disabled={busy || code.length < 6}>로그인</Btn>
                 <Btn ghost onClick={() => { setSent(false); setCode(''); setErr('') }}>이메일 바꾸기</Btn>
+                <Btn ghost onClick={() => { setByMail(false); setSent(false); setCode(''); setErr('') }}>비밀번호로 로그인</Btn>
               </div>
             </form>
           )}

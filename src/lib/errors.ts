@@ -8,6 +8,14 @@ export function koError(e: unknown): string {
   const code = err.code ?? err.error_code ?? ''
   const low = msg.toLowerCase()
 
+  if (code === 'invalid_credentials' || low.includes('invalid login credentials'))
+    return '이메일이나 비밀번호가 맞지 않습니다. 비밀번호를 정한 적이 없다면 로그인 메일로 먼저 로그인해 주세요.'
+  if (code === 'same_password')
+    return '지금 쓰는 비밀번호와 같습니다. 다른 비밀번호를 입력해 주세요.'
+  if (code === 'weak_password')
+    return '비밀번호가 너무 쉽습니다. 더 길게, 글자와 숫자를 섞어서 정해 주세요.'
+  if (code === 'reauthentication_needed')
+    return '안전을 위해 다시 로그인해야 합니다. 로그아웃한 뒤 로그인 메일로 로그인하고 바로 비밀번호를 정해 주세요.'
   if (code === 'over_email_send_rate_limit' || low.includes('email rate limit'))
     return '로그인 메일을 너무 자주 요청했습니다. 한 시간쯤 뒤에 다시 시도해 주세요. 이미 받은 메일의 링크가 있다면 그것을 눌러도 됩니다.'
   if (code === 'over_request_rate_limit' || low.includes('for security purposes')) {

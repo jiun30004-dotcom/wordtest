@@ -233,7 +233,19 @@ export function startSync() {
   setInterval(() => { if (document.visibilityState === 'visible' && state.session) syncNow() }, 60_000)
 }
 
-// ---- 로그인 (이메일로 받은 6자리 코드) ----
+// ---- 로그인 (비밀번호) ----
+// 아이폰·아이패드 홈 화면 앱은 브라우저와 저장 공간이 달라 메일 링크로는 로그인되지 않는다 → 비밀번호로 로그인
+export async function signInWithPassword(email: string, password: string) {
+  const { error } = await supabase!.auth.signInWithPassword({ email, password })
+  if (error) throw error
+}
+/** 로그인한 상태에서 비밀번호를 새로 정하거나 바꾼다 */
+export async function setPassword(password: string) {
+  const { error } = await supabase!.auth.updateUser({ password })
+  if (error) throw error
+}
+
+// ---- 로그인 (메일의 링크 또는 6자리 코드) : 첫 가입, 비밀번호를 잊었을 때 ----
 export async function sendCode(email: string) {
   const { error } = await supabase!.auth.signInWithOtp({
     email,
