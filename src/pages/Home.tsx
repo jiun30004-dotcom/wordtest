@@ -18,13 +18,22 @@ export default function Home({ go }: { go: (r: Route) => void }) {
   const [csv, setCsv] = useState(false)
   const folders = useLiveQuery(() => db.folders.toArray(), []) ?? []
   const sets = useLiveQuery(() => db.sets.toArray(), []) ?? []
-  const words = useLiveQuery(() => db.words.toArray(), []) ?? []
+  // 단어 전체를 읽어 오지 않고, 색인으로 폴더별 개수만 센다
+  const counts = useLiveQuery(async () => {
+    const fs = await db.folders.toArray()
+    const stars = await db.words.where('starred').equals(1).toArray()
+    const out: Record<string, { words: number; stars: number }> = {}
+    await Promise.all(fs.map(async (f) => {
+      out[f.id!] = { words: await db.words.where('folderId').equals(f.id!).count(), stars: stars.filter((w) => w.folderId === f.id).length }
+    }))
+    return out
+  }, []) ?? {}
   const active = useLiveQuery(() => loadSession(), [])
 
   const shown = folders.filter((f) => tab === 'all' || f.lang === tab)
   const stat = (id: ID) => {
-    const ws = words.filter((w) => w.folderId === id)
-    return { sets: sets.filter((s) => s.folderId === id).length, words: ws.length, stars: ws.filter((w) => w.starred).length }
+    const c = counts[id] ?? { words: 0, stars: 0 }
+    return { sets: sets.filter((s) => s.folderId === id).length, words: c.words, stars: c.stars }
   }
 
   return (

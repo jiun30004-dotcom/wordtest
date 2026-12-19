@@ -68,21 +68,38 @@ const fromRemote: Record<SyncTable, (r: any) => object> = {
   }),
 }
 const TABLES: SyncTable[] = ['folders', 'sets', 'words']
-const CHUNK = 500
+const CHUNK = 1000
+const PARALLEL = 4 // 동시에 보내는 요청 수
 
 // ---- push ----
+/** 작업 목록을 동시에 최대 PARALLEL 개씩 실행 */
+async function pool<T>(jobs: (() => Promise<T>)[]) {
+  let i = 0
+  await Promise.all(Array.from({ length: Math.min(PARALLEL, jobs.length) }, async () => {
+    while (i < jobs.length) await jobs[i++]()
+  }))
+}
+
 async function push(uid: string) {
   const items = await db.outbox.toArray()
-  for (const table of TABLES) {
-    const mine = items.filter((o) => o.table === table)
-    if (!mine.length) continue
+  // 서버 테이블끼리는 서로 참조하지 않으므로 한꺼번에 올린다
+  await Promise.all(TABLES.map((table) => pushTable(uid, table, items.filter((o) => o.table === table))))
+}
+
+async function pushTable(uid: string, table: SyncTable, mine: Outbox[]) {
+  {
+    if (!mine.length) return
     const live = mine.filter((o) => !o.deleted)
     const rows = (await db[table].bulkGet(live.map((o) => o.id))) as any[]
     const upserts = rows.filter(Boolean).map((r) => toRemote[table](r, uid))
+    const jobs: (() => Promise<void>)[] = []
     for (let i = 0; i < upserts.length; i += CHUNK) {
-      const { error } = await supabase!.from(table).upsert(upserts.slice(i, i + CHUNK), { onConflict: 'user_id,id' })
-      if (error) throw error
+      jobs.push(async () => {
+        const { error } = await supabase!.from(table).upsert(upserts.slice(i, i + CHUNK), { onConflict: 'user_id,id' })
+        if (error) throw error
+      })
     }
+    await pool(jobs)
     // 삭제: 행이 없으므로 표시만 바꾼다 (서버에 없던 행이면 아무 일도 없음)
     const dels = mine.filter((o) => o.deleted)
     for (let i = 0; i < dels.length; i += CHUNK) {
@@ -107,7 +124,11 @@ const cursorKey = (uid: string, t: SyncTable) => `cursor:${uid}:${t}`
 const OVERLAP_MS = 30_000 // 늦게 커밋된 행을 놓치지 않도록 조금 겹쳐서 받는다 (반영은 중복돼도 안전)
 
 async function pull(uid: string) {
-  for (const table of TABLES) {
+  await Promise.all(TABLES.map((table) => pullTable(uid, table)))
+}
+
+async function pullTable(uid: string, table: SyncTable) {
+  {
     const saved = (await db.kv.get(cursorKey(uid, table)))?.value as string | undefined
     let since = saved ? new Date(new Date(saved).getTime() - OVERLAP_MS).toISOString() : '1970-01-01T00:00:00Z'
     let last = saved
@@ -137,6 +158,8 @@ async function apply(table: SyncTable, rows: any[]) {
       if (p && p.at > remoteAt) continue
       if (local && (local.updatedAt ?? 0) > remoteAt) continue
       if (p) await db.outbox.delete(p.key)
+      // 내가 올렸던 행이 그대로 돌아온 경우: 저장할 것이 없다
+      if (!r.deleted && local && local.updatedAt === remoteAt) continue
       if (r.deleted) {
         if (local) {
           remoteDeleting.add(r.id)

@@ -53,7 +53,9 @@ export default function CsvImport({ folders, presetFolderId, defaultLang, onClos
     if (target === 'new') folderId = await db.folders.add({ name: newName.trim() || '가져온 단어', lang, createdAt: now })
     else { folderId = target; fl = folders.find((f) => f.id === folderId)!.lang }
     const setIds = new Map<string, ID>()
-    for (const name of units.keys()) setIds.set(name, await db.sets.add({ folderId, name, createdAt: now }))
+    // 세트마다 createdAt 을 1ms 씩 다르게 → 등록순/최신순이 CSV 행 순서대로 안정적으로 정렬됨
+    let si = 0
+    for (const name of units.keys()) setIds.set(name, await db.sets.add({ folderId, name, createdAt: now + si++ }))
     await db.words.bulkAdd(rows.map((r, k) => ({
       setId: setIds.get(r.setName)!, folderId, lang: fl, foreign: r.foreign, korean: r.korean,
       ...(r.example ? { example: r.example } : {}), ...(r.exampleKo ? { exampleKo: r.exampleKo } : {}),

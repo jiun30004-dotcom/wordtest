@@ -42,7 +42,7 @@ export interface Settings {
   /** 홈 인사말에 쓰는 닉네임 */
   nickname: string
   /** 세트 정렬: 최신순 / 오래된순 / 이름순 */
-  setSort: 'new' | 'old' | 'name'
+  setSort: 'new' | 'old'
   /** 세트 보기: 카드 / 촘촘한 목록 */
   setView: 'card' | 'list'
 }

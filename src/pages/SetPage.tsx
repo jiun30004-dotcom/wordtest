@@ -1,6 +1,6 @@
 import { useRef, useState, useEffect } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Pencil, Plus, Star, Trash2, Volume2 } from 'lucide-react'
+import { Check, Pencil, Plus, Star, Trash2, Volume2 } from 'lucide-react'
 import { db, isWeak, useSettings } from '../db'
 import { speak } from '../lib/tts'
 import { startQuiz } from '../lib/quiz'
@@ -24,10 +24,16 @@ export default function SetPage({ id, go }: { id: ID; go: (r: Route) => void }) 
   const [showEx, setShowExState] = useState(() => localStorage.getItem('showExamples') !== '0')
   const setShowEx = (v: boolean) => { localStorage.setItem('showExamples', v ? '1' : '0'); setShowExState(v) }
   const hasEx = words.some((w) => w.example)
+  // 여러 단어 선택 삭제
+  const [selecting, setSelecting] = useState(false)
+  const [picked, setPicked] = useState<Set<ID>>(new Set())
+  const exitSelect = () => { setSelecting(false); setPicked(new Set()) }
+  const toggle = (wid: ID) => setPicked((p) => { const n = new Set(p); n.has(wid) ? n.delete(wid) : n.add(wid); return n })
 
   if (!set || !folder) return <Header title="…" onBack={() => go({ n: 'home' })} />
 
   const list = words.filter((w) => (filter === 'star' ? w.starred : filter === 'weak' ? isWeak(w) : true))
+  const pickedIds = list.filter((w) => picked.has(w.id!)).map((w) => w.id!)
   const run = async (ws: Word[], label: string, mode: Mode) => {
     if (!ws.length) return alert('해당하는 단어가 없습니다.')
     await startQuiz({ wordIds: ws.map((w) => w.id!), title: `${set.name} · ${label}`, mode, back: { n: 'set', id } })
@@ -80,8 +86,35 @@ export default function SetPage({ id, go }: { id: ID; go: (r: Route) => void }) 
               { v: 'weak', label: <span className="tabular-nums">취약 단어 {words.filter(isWeak).length}</span> },
             ]}
           />
-          {hasEx && <Toggle small on={showEx} onChange={setShowEx} label="예문 보기" />}
+          <div className="flex items-center gap-3">
+            {hasEx && <Toggle small on={showEx} onChange={setShowEx} label="예문 보기" />}
+            {words.length > 0 && (
+              <Btn small onClick={() => (selecting ? exitSelect() : setSelecting(true))}>{selecting ? '선택 완료' : '선택'}</Btn>
+            )}
+          </div>
         </div>
+
+        {selecting && (
+          <div className="flex flex-wrap items-center gap-2 rounded-xl bg-zinc-50 border border-black/[0.06] px-3 py-2">
+            <span className="text-sm text-sub tabular-nums mr-auto">{pickedIds.length}개 선택</span>
+            <Btn small ghost onClick={() => setPicked(pickedIds.length === list.length ? new Set() : new Set(list.map((w) => w.id!)))}>
+              {pickedIds.length === list.length && list.length > 0 ? '선택 해제' : '전체 선택'}
+            </Btn>
+            <Btn
+              small
+              danger
+              disabled={pickedIds.length === 0}
+              onClick={async () => {
+                if (!confirm(`선택한 단어 ${pickedIds.length}개를 삭제할까요? 되돌릴 수 없습니다.`)) return
+                await db.words.bulkDelete(pickedIds)
+                exitSelect()
+              }}
+            >
+              <Trash2 size={14} strokeWidth={1.5} />
+              <span>선택 삭제</span>
+            </Btn>
+          </div>
+        )}
 
         <div className="flex flex-col gap-3">
           {list.length > 0 ? (
@@ -90,8 +123,17 @@ export default function SetPage({ id, go }: { id: ID; go: (r: Route) => void }) 
                 editing === w.id ? (
                   <EditRow key={w.id} w={w} onDone={() => setEditing(null)} />
                 ) : (
-                  <div key={w.id} className="pl-4 sm:pl-5 pr-2 py-3">
+                  <div
+                    key={w.id}
+                    onClick={selecting ? () => toggle(w.id!) : undefined}
+                    className={`pl-4 sm:pl-5 pr-2 py-3 ${selecting ? 'cursor-pointer' : ''} ${selecting && picked.has(w.id!) ? 'bg-accent/[0.06]' : ''}`}
+                  >
                   <div className={`flex ${showEx && w.example ? 'items-start' : 'items-center'} gap-2 min-h-[32px]`}>
+                    {selecting && (
+                      <span className={`shrink-0 w-5 h-5 rounded-md border inline-flex items-center justify-center ${picked.has(w.id!) ? 'bg-accent border-accent text-white' : 'border-zinc-300 bg-white'} ${showEx && w.example ? 'mt-1' : ''}`}>
+                        {picked.has(w.id!) && <Check size={13} strokeWidth={2.5} />}
+                      </span>
+                    )}
                     <div className={`flex-1 min-w-0 sm:grid sm:grid-cols-2 ${showEx && w.example ? 'sm:items-start' : 'sm:items-center'}`}>
                       <div className="flex items-center gap-2 min-w-0 sm:pr-5">
                         <span className="font-medium text-[21px] leading-snug text-ink break-words min-w-0">{w.foreign}</span>
@@ -106,7 +148,7 @@ export default function SetPage({ id, go }: { id: ID; go: (r: Route) => void }) 
                         {showEx && w.example && <Example w={w} className="hidden sm:block mt-1.5" />}
                       </div>
                     </div>
-                    <div className={`flex items-center shrink-0 ${showEx && w.example ? '-my-1' : ''}`}>
+                    <div className={`flex items-center shrink-0 ${showEx && w.example ? '-my-1' : ''} ${selecting ? 'hidden' : ''}`}>
                       <button
                         className="w-9 h-9 rounded-lg inline-flex items-center justify-center hover:bg-black/[0.04] transition-colors"
                         title="별표"

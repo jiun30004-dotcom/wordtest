@@ -1,13 +1,15 @@
 import type { ID } from './types'
-import { useCallback, useState } from 'react'
+import { lazy, Suspense, useCallback, useState } from 'react'
 import Home from './pages/Home'
 import FolderPage from './pages/FolderPage'
 import SetPage from './pages/SetPage'
-import Quiz from './pages/Quiz'
-import Study from './pages/Study'
-import Drill, { type DrillKind } from './pages/Drill'
-import Result from './pages/Result'
-import Settings from './pages/Settings'
+import type { DrillKind } from './pages/Drill'
+// 홈·폴더·세트 말고는 필요할 때 내려받는다 (첫 화면이 빨리 뜸)
+const Quiz = lazy(() => import('./pages/Quiz'))
+const Study = lazy(() => import('./pages/Study'))
+const Drill = lazy(() => import('./pages/Drill'))
+const Result = lazy(() => import('./pages/Result'))
+const Settings = lazy(() => import('./pages/Settings'))
 
 export type Route =
   | { n: 'home' }
@@ -33,14 +35,17 @@ export default function App() {
     setRoute(r)
   }, [])
 
-  switch (route.n) {
-    case 'folder': return <FolderPage id={route.id} go={go} />
-    case 'set': return <SetPage id={route.id} go={go} />
-    case 'quiz': return <Quiz go={go} />
-    case 'study': return <Study go={go} ids={route.ids} title={route.title} back={route.back} />
-    case 'drill': return <Drill go={go} kind={route.kind} ids={route.ids} title={route.title} back={route.back} cram={route.cram} />
-    case 'result': return <Result go={go} />
-    case 'settings': return <Settings go={go} />
-    default: return <Home go={go} />
-  }
+  const page = (() => {
+    switch (route.n) {
+      case 'folder': return <FolderPage id={route.id} go={go} />
+      case 'set': return <SetPage id={route.id} go={go} />
+      case 'quiz': return <Quiz go={go} />
+      case 'study': return <Study go={go} ids={route.ids} title={route.title} back={route.back} />
+      case 'drill': return <Drill go={go} kind={route.kind} ids={route.ids} title={route.title} back={route.back} cram={route.cram} />
+      case 'result': return <Result go={go} />
+      case 'settings': return <Settings go={go} />
+      default: return <Home go={go} />
+    }
+  })()
+  return <Suspense fallback={null}>{page}</Suspense>
 }
