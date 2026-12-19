@@ -19,7 +19,8 @@ export default function FolderPage({ id, go }: { id: ID; go: (r: Route) => void 
   const compact = setView === 'list'
   const q = query.trim().toLowerCase()
   const sets = [...rawSets].filter((s) => !q || s.name.toLowerCase().includes(q)).sort((a, b) =>
-    setSort === 'new' ? b.createdAt - a.createdAt : a.createdAt - b.createdAt)
+    setSort === 'name' ? a.name.localeCompare(b.name, 'ko', { numeric: true })
+      : setSort === 'new' ? b.createdAt - a.createdAt : a.createdAt - b.createdAt)
   const words = useLiveQuery(() => db.words.where('folderId').equals(id).toArray(), [id]) ?? []
   const [addSet, setAddSet] = useState(false)
   // 접어 둔 대분류(접두 번호) 목록 — 폴더별로 기억
@@ -166,7 +167,7 @@ export default function FolderPage({ id, go }: { id: ID; go: (r: Route) => void 
 
           {rawSets.length > 1 && (
             <div className="mb-3 flex flex-wrap items-center gap-2">
-              <Seg small value={setSort === 'new' ? 'new' : 'old'} onChange={(v) => saveSettings({ setSort: v })} options={[{ v: 'old', label: '등록순' }, { v: 'new', label: '최신순' }]} />
+              <Seg small value={setSort === 'new' || setSort === 'old' ? setSort : 'name'} onChange={(v) => saveSettings({ setSort: v })} options={[{ v: 'name', label: '이름순' }, { v: 'old', label: '등록순' }, { v: 'new', label: '최신순' }]} />
               <Seg
                 small
                 value={setView}

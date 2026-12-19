@@ -90,7 +90,7 @@ export const DEFAULTS: Settings = {
   penSize: 'm',
   dailyGoal: 20,
   nickname: '',
-  setSort: 'old',
+  setSort: 'name',
   setView: 'card',
 }
 

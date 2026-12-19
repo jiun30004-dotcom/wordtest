@@ -195,12 +195,12 @@ export default function Drill({ go, kind, ids, title, back, cram }: { go: (r: Ro
               onKeyDown={(e) => (e.key === ' ' || e.key === 'Enter') && setFlipped((f) => !f)}
               className="flex-1 min-h-[200px] relative rounded-3xl border border-black/[0.06] bg-white shadow-sm px-6 py-8 flex flex-col items-center justify-center text-center cursor-pointer active:scale-[0.995] transition-transform"
             >
-              <div className="text-xs font-medium text-sub mb-3">{dir === 'f2k' ? '단어' : '뜻'}</div>
-              <div className="text-4xl font-semibold tracking-tight text-ink leading-tight break-words max-w-full">{front}</div>
+              {dir !== 'f2k' && <div className="text-xs font-medium text-sub mb-3">뜻</div>}
+              <div className={`${dir === 'f2k' ? 'text-[37px]' : 'text-4xl'} font-semibold tracking-tight text-ink leading-tight break-words max-w-full`}>{front}</div>
               {flipped ? (
                 <>
                   <div className="w-12 h-px bg-black/[0.1] my-5" />
-                  <div className="text-3xl font-medium text-accent-ink leading-snug break-words max-w-full">{answer}</div>
+                  <div className={`${dir === 'f2k' ? 'text-3xl' : 'text-[31px]'} font-medium text-accent-ink leading-snug break-words max-w-full`}>{answer}</div>
                   {w?.example && (
                     <div className="mt-4 leading-snug">
                       <div className="text-lg text-zinc-700">{w.example}</div>
