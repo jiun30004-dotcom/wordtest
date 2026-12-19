@@ -2,7 +2,8 @@
 @tailwind components;
 @tailwind utilities;
 
-html, body, #root { height: 100%; }
+html, body { height: 100%; }
+#root { min-height: 100%; }
 body {
   margin: 0;
   background: #F7F8FA;
