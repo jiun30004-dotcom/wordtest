@@ -73,19 +73,19 @@ export function Greeting({ onSettings }: { onSettings: () => void }) {
   const hello = h < 5 ? '늦은 시간이에요' : h < 11 ? '좋은 아침이에요' : h < 18 ? '좋은 하루예요' : '좋은 저녁이에요'
   const ask = today >= goal ? '오늘 목표를 이미 채웠어요! 더 해볼까요?' : today > 0 ? '조금 더 이어서 해볼까요?' : '오늘도 단어 암기 시작해볼까요?'
   return (
-    <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#EEF0FF] via-[#E4E8FF] to-[#D6DCFF] border border-[#8C9AFF]/20 pl-5 sm:pl-6 pr-2 py-5 sm:py-6 flex items-center gap-2 sm:gap-4">
-      <span aria-hidden className="absolute -top-10 -right-8 w-40 h-40 rounded-full bg-white/50" />
+    <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#D9DEFF] via-[#C3CBFF] to-[#A7B2FF] border border-[#8C9AFF]/30 pl-5 sm:pl-6 pr-2 py-5 sm:py-6 flex items-center gap-2 sm:gap-4">
+      <span aria-hidden className="absolute -top-10 -right-8 w-40 h-40 rounded-full bg-white/40" />
       <span aria-hidden className="absolute -bottom-14 right-24 w-28 h-28 rounded-full bg-white/35" />
-      <Sparkle className="absolute top-4 right-[120px] sm:right-[150px] w-3.5 h-3.5 text-[#8C9AFF]/70" />
+      <Sparkle className="absolute top-4 right-[120px] sm:right-[150px] w-3.5 h-3.5 text-white" />
       <Sparkle className="absolute bottom-5 right-[104px] sm:right-[134px] w-2.5 h-2.5 text-amber-300" />
-      <Sparkle className="absolute top-6 right-4 w-2 h-2 text-[#8C9AFF]/50" />
+      <Sparkle className="absolute top-6 right-4 w-2 h-2 text-white/80" />
       <div className="relative min-w-0 flex-1">
         <div className="text-xl sm:text-2xl font-semibold tracking-tight text-ink">
           {name ? `${name}님! ` : ''}{hello}
         </div>
-        <div className="text-sm text-sub mt-1 break-keep">
+        <div className="text-sm text-ink/65 mt-1 break-keep">
           {ask}
-          {!name && <button className="ml-2 text-accent underline underline-offset-2" onClick={onSettings}>닉네임 정하기</button>}
+          {!name && <button className="ml-2 text-[#3F4FD8] underline underline-offset-2" onClick={onSettings}>닉네임 정하기</button>}
         </div>
       </div>
       <Mascot pose={pose} className="relative -my-4 w-[100px] h-[100px] sm:w-[124px] sm:h-[124px] drop-shadow-[0_6px_10px_rgba(90,100,200,0.18)]" />
