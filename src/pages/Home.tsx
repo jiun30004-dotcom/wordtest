@@ -31,6 +31,7 @@ export default function Home({ go }: { go: (r: Route) => void }) {
     <>
       <Header
         title="써보카"
+        logo={<img src={`${import.meta.env.BASE_URL}icon-192.png`} alt="" aria-hidden className="w-8 h-8 rounded-[10px] shadow-sm shrink-0" />}
         right={
           <button
             className="w-9 h-9 rounded-lg inline-flex items-center justify-center text-sub hover:text-ink hover:bg-black/[0.05] transition-colors"

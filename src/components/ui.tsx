@@ -105,7 +105,7 @@ export function Field({ label, children }: { label: string; children: ReactNode 
 }
 export const inputCls = 'w-full h-11 rounded-xl border border-black/[0.08] px-3.5 bg-white text-ink placeholder:text-zinc-400 transition-all focus:border-accent-brand focus:ring-2 focus:ring-accent-brand/20'
 
-export function Header({ title, onBack, right, sub }: { title: string; onBack?: () => void; right?: ReactNode; sub?: ReactNode }) {
+export function Header({ title, onBack, right, sub, logo }: { title: string; onBack?: () => void; right?: ReactNode; sub?: ReactNode; logo?: ReactNode }) {
   return (
     <div className="sticky top-0 z-20 bg-[#F7F8FA]/80 backdrop-blur-md border-b border-black/[0.05] safe-t">
       <div className="max-w-4xl mx-auto flex items-center gap-2.5 px-5 sm:px-6 h-14 sm:h-16">
@@ -118,6 +118,7 @@ export function Header({ title, onBack, right, sub }: { title: string; onBack?: 
             <ChevronLeft size={20} strokeWidth={1.5} />
           </button>
         )}
+        {logo}
         <div className="min-w-0 flex-1">
           <div className="font-semibold text-[18px] tracking-tight text-ink truncate">{title}</div>
           {sub && <div className="text-xs text-sub mt-0.5 flex items-center gap-1.5 whitespace-nowrap overflow-hidden">{sub}</div>}
