@@ -17,7 +17,7 @@ export default function SetPage({ id, go }: { id: ID; go: (r: Route) => void }) 
   const set = useLiveQuery(async () => (await db.sets.get(id)) ?? null, [id])
   const words = useLiveQuery(() => db.words.where('setId').equals(id).sortBy('createdAt'), [id]) ?? []
   const folder = useLiveQuery(() => (set ? db.folders.get(set.folderId) : undefined), [set])
-  useEffect(() => { if (set === null) go({ n: 'home' }) }, [set])
+  useEffect(() => { if (set === null) go({ n: 'folders' }) }, [set])
   const settings = useSettings()
   const [filter, setFilter] = useState<Filter>('all')
   const [editing, setEditing] = useState<ID | null>(null)
@@ -30,7 +30,7 @@ export default function SetPage({ id, go }: { id: ID; go: (r: Route) => void }) 
   const exitSelect = () => { setSelecting(false); setPicked(new Set()) }
   const toggle = (wid: ID) => setPicked((p) => { const n = new Set(p); n.has(wid) ? n.delete(wid) : n.add(wid); return n })
 
-  if (!set || !folder) return <Header title="…" onBack={() => go({ n: 'home' })} />
+  if (!set || !folder) return <Header title="…" onBack={() => go({ n: 'folders' })} />
 
   const list = words.filter((w) => (filter === 'star' ? w.starred : filter === 'weak' ? isWeak(w) : true))
   const pickedIds = list.filter((w) => picked.has(w.id!)).map((w) => w.id!)

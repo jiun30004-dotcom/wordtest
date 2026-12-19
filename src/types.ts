@@ -2,6 +2,9 @@ export type Lang = 'es' | 'en'
 /** 기기 간 겹치지 않는 고유 ID (UUID) */
 export type ID = string
 /** updatedAt: 마지막 수정 시각(ms). 동기화 시 최신 판단에 사용 */
+/** 시험·학습을 시작한 화면 (끝나고 돌아갈 곳) */
+export type Back = { n: 'folder' | 'set'; id: ID } | { n: 'tests' }
+
 export interface Folder { id?: ID; name: string; lang: Lang; createdAt: number; updatedAt?: number }
 export interface WSet { id?: ID; folderId: ID; name: string; createdAt: number; updatedAt?: number }
 export interface Word {
@@ -72,7 +75,7 @@ export interface QuizSession {
   /** 이 시험으로 숙련 단계가 오른 단어 수 */
   grew?: number
   /** 시험을 시작한 화면 (결과·나가기 후 복귀용) */
-  back?: { n: 'folder' | 'set'; id: ID }
+  back?: Back
 }
 
 /** 동기화 대기열: 로컬에서 바뀌었지만 아직 서버에 올리지 않은 항목 */

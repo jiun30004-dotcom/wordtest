@@ -4,7 +4,7 @@ import { db, saveSettings, useSettings } from '../db'
 import { shuffleArr } from '../lib/quiz'
 import { addActivity, recordStudy } from '../lib/progress'
 import { speak } from '../lib/tts'
-import type { ID, Stroke, Word } from '../types'
+import type { Back, ID, Stroke, Word } from '../types'
 import HandCanvas, { PEN_SIZES } from '../components/HandCanvas'
 import { Btn, Seg, Toggle, isIPad } from '../components/ui'
 import { EmptyState } from '../components/Mascot'
@@ -18,7 +18,7 @@ const HOW_KEY = 'studyHow'
  * - 보고 쓰기: 단어와 뜻을 보면서 따라 쓴다
  * - 외워서 쓰기: 뜻만 보고 먼저 쓴 뒤 "정답 보기"로 확인한다
  */
-export default function Study({ go, ids, title, back }: { go: (r: Route) => void; ids: ID[]; title: string; back?: { n: 'folder' | 'set'; id: ID } }) {
+export default function Study({ go, ids, title, back }: { go: (r: Route) => void; ids: ID[]; title: string; back?: Back }) {
   const settings = useSettings()
   const [words, setWords] = useState<Map<ID, Word>>(new Map())
   const [loaded, setLoaded] = useState(false)

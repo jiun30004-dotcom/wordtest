@@ -34,7 +34,7 @@ export default function Result({ go }: { go: (r: Route) => void }) {
   const pose = pct === 100 && done.length > 0 ? 'perfect' : pct < 60 ? 'confused' : 'streak'
   const lines = CHEERS[pose]
   const cheer = lines[Math.floor(pick * lines.length)]
-  const backLabel = s.back?.n === 'set' ? '세트로' : s.back?.n === 'folder' ? '폴더로' : '홈으로'
+  const backLabel = s.back?.n === 'set' ? '세트로' : s.back?.n === 'folder' ? '폴더로' : s.back?.n === 'tests' ? '시험으로' : '홈으로'
   const leave = async () => { await clearSession(); go(s.back ?? { n: 'home' }) }
 
   const again = async (ids: ID[], label: string) => {

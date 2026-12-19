@@ -40,9 +40,9 @@ export default function FolderPage({ id, go }: { id: ID; go: (r: Route) => void 
   const [csv, setCsv] = useState(false)
   const [setName, setSetName] = useState('')
   const allFolders = useLiveQuery(() => db.folders.toArray(), []) ?? []
-  useEffect(() => { if (folder === null) go({ n: 'home' }) }, [folder])
+  useEffect(() => { if (folder === null) go({ n: 'folders' }) }, [folder])
 
-  if (!folder) return <Header title="…" onBack={() => go({ n: 'home' })} />
+  if (!folder) return <Header title="…" onBack={() => go({ n: 'folders' })} />
 
   // "01-03.이름" 형태면 앞 번호("01")로 대분류. 번호 규칙이 없으면 묶지 않음
   const prefix = (n: string) => n.match(/^\s*(\d+)\s*[-–.]\s*\d+/)?.[1] ?? ''
@@ -109,7 +109,7 @@ export default function FolderPage({ id, go }: { id: ID; go: (r: Route) => void 
     if (n?.trim()) db.folders.update(id, { name: n.trim() })
   }
   const remove = async () => {
-    if (confirm(`'${folder.name}' 폴더와 안의 모든 세트·단어를 삭제할까요?`)) { await deleteFolder(id); go({ n: 'home' }) }
+    if (confirm(`'${folder.name}' 폴더와 안의 모든 세트·단어를 삭제할까요?`)) { await deleteFolder(id); go({ n: 'folders' }) }
   }
 
   return (
@@ -130,7 +130,7 @@ export default function FolderPage({ id, go }: { id: ID; go: (r: Route) => void 
             </span>
           </>
         }
-        onBack={() => go({ n: 'home' })}
+        onBack={() => go({ n: 'folders' })}
         right={
           <>
             <Btn small ghost onClick={rename} title="폴더 이름 바꾸기">

@@ -4,7 +4,7 @@ import { db, useSettings } from '../db'
 import { shuffleArr } from '../lib/quiz'
 import { addActivity, recordStudy, srsApply } from '../lib/progress'
 import { speak } from '../lib/tts'
-import type { ID, Word } from '../types'
+import type { Back, ID, Word } from '../types'
 import { Btn, Seg } from '../components/ui'
 import { EmptyState, Mascot } from '../components/Mascot'
 import type { Route } from '../App'
@@ -27,7 +27,7 @@ async function mark(id: ID, ok: boolean) {
  * - flash: 카드를 눌러 뒤집고 "알아요 / 헷갈려요". 헷갈린 카드는 뒤에서 다시 나온다
  * - choice: 4지선다. 틀린 단어는 끝난 뒤 다시 풀 수 있다
  */
-export default function Drill({ go, kind, ids, title, back, cram }: { go: (r: Route) => void; kind: DrillKind; ids: ID[]; title: string; back?: { n: 'folder' | 'set'; id: ID }; cram?: boolean }) {
+export default function Drill({ go, kind, ids, title, back, cram }: { go: (r: Route) => void; kind: DrillKind; ids: ID[]; title: string; back?: Back; cram?: boolean }) {
   const settings = useSettings()
   const [words, setWords] = useState<Map<ID, Word>>(new Map())
   const [pool, setPool] = useState<Word[]>([]) // 객관식 오답 보기 후보 (같은 언어 단어 전체)

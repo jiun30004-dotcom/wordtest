@@ -7,6 +7,8 @@ import SyncCard from '../components/SyncCard'
 import { seedSamples } from '../seed'
 import { Btn, Header, Seg, inputCls } from '../components/ui'
 import type { Route } from '../App'
+import { TAB_H } from '../components/TabBar'
+import { setNavGuard } from '../lib/navGuard'
 
 const Row = ({ title, desc, children }: { title: string; desc?: string; children: React.ReactNode }) => (
   <div className="py-5">
@@ -45,6 +47,11 @@ export default function Settings({ go }: { go: (r: Route) => void }) {
     setDraft({})
     setMsg('저장했습니다.')
   }
+  // 저장 안 한 변경이 있으면 탭 이동 전에 확인
+  useEffect(() => {
+    setNavGuard(dirty ? () => confirm('저장하지 않은 변경이 있어요. 그냥 나갈까요?') : null)
+    return () => setNavGuard(null)
+  }, [dirty])
   const file = useRef<HTMLInputElement>(null)
   const [msg, setMsg] = useState('')
   const signedIn = !!useSync().session
@@ -72,7 +79,7 @@ export default function Settings({ go }: { go: (r: Route) => void }) {
 
   return (
     <>
-      <Header title="설정" onBack={() => { if (dirty && !confirm('저장하지 않은 변경이 있어요. 그냥 나갈까요?')) return; go({ n: 'home' }) }} />
+      <Header title="설정" />
       <div className="max-w-4xl mx-auto px-5 sm:px-6 py-6 sm:py-8 space-y-6">
         <SyncCard />
 
@@ -146,7 +153,7 @@ export default function Settings({ go }: { go: (r: Route) => void }) {
         )}
       </div>
       {dirty && (
-        <div className={`fixed inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-black/[0.08] ${kb ? '' : 'safe-b'}`} style={{ bottom: kb }}>
+        <div className="fixed inset-x-0 z-40 bg-white/95 backdrop-blur border-t border-black/[0.08]" style={{ bottom: kb || `calc(${TAB_H}px + env(safe-area-inset-bottom))` }}>
           <div className="max-w-4xl mx-auto px-5 sm:px-6 py-3 flex items-center gap-2">
             <span className="text-sm text-sub mr-auto">바꾼 내용이 있어요</span>
             <Btn onClick={() => setDraft({})}>되돌리기</Btn>
