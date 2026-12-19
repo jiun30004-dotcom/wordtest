@@ -90,7 +90,8 @@ export default function SetPage({ id, go }: { id: ID; go: (r: Route) => void }) 
                 editing === w.id ? (
                   <EditRow key={w.id} w={w} onDone={() => setEditing(null)} />
                 ) : (
-                  <div key={w.id} className={`flex ${showEx && w.example ? 'items-start' : 'items-center'} gap-2 pl-4 sm:pl-5 pr-2 py-3 min-h-[56px]`}>
+                  <div key={w.id} className="pl-4 sm:pl-5 pr-2 py-3">
+                  <div className={`flex ${showEx && w.example ? 'items-start' : 'items-center'} gap-2 min-h-[32px]`}>
                     <div className={`flex-1 min-w-0 sm:grid sm:grid-cols-2 ${showEx && w.example ? 'sm:items-start' : 'sm:items-center'}`}>
                       <div className="flex items-center gap-2 min-w-0 sm:pr-5">
                         <span className="font-medium text-[21px] leading-snug text-ink break-words min-w-0">{w.foreign}</span>
@@ -102,12 +103,7 @@ export default function SetPage({ id, go }: { id: ID; go: (r: Route) => void }) 
                       </div>
                       <div className="mt-0.5 sm:mt-0 min-w-0 sm:self-stretch sm:border-l sm:border-black/[0.06] sm:pl-5">
                         <div className="text-[20px] leading-snug text-zinc-500 sm:text-zinc-600 break-words">{w.korean}</div>
-                        {showEx && w.example && (
-                          <div className="mt-1.5 text-[16px] leading-snug break-words">
-                            <div className="text-zinc-600">{w.example}</div>
-                            {w.exampleKo && <div className="text-zinc-400 mt-0.5">{w.exampleKo}</div>}
-                          </div>
-                        )}
+                        {showEx && w.example && <Example w={w} className="hidden sm:block mt-1.5" />}
                       </div>
                     </div>
                     <div className={`flex items-center shrink-0 ${showEx && w.example ? '-my-1' : ''}`}>
@@ -136,6 +132,8 @@ export default function SetPage({ id, go }: { id: ID; go: (r: Route) => void }) 
                         <Pencil size={15} strokeWidth={1.5} />
                       </button>
                     </div>
+                  </div>
+                  {showEx && w.example && <Example w={w} className="sm:hidden mt-1.5 pr-2" />}
                   </div>
                 ),
               )}
@@ -210,6 +208,15 @@ function QuickAdd({ set, lang }: { set: { id?: ID; folderId: ID }; lang: 'es' | 
         <Plus size={15} strokeWidth={1.5} />
         <span>추가</span>
       </Btn>
+    </div>
+  )
+}
+
+function Example({ w, className = '' }: { w: Word; className?: string }) {
+  return (
+    <div className={`text-[16px] leading-snug break-words ${className}`}>
+      <div className="text-zinc-600">{w.example}</div>
+      {w.exampleKo && <div className="text-zinc-400 mt-0.5 break-keep">{w.exampleKo}</div>}
     </div>
   )
 }
