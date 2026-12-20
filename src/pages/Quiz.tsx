@@ -4,7 +4,7 @@ import { db, saveSettings, useSettings } from '../db'
 import { gradeTyping } from '../lib/grader'
 import { buildItems, dirFor, promptAnswer, shuffleArr, isWrong } from '../lib/quiz'
 import { speak } from '../lib/tts'
-import { addActivity, stageFor } from '../lib/progress'
+import { addActivity, recordBatch, stageFor } from '../lib/progress'
 import type { ID, Direction, InputKind, QuizSession, Res, Settings, Stroke, Word } from '../types'
 import HandCanvas, { PEN_SIZES } from '../components/HandCanvas'
 import { Btn, Seg, Toggle, isIPad, useSize, useViewportWide } from '../components/ui'
@@ -124,20 +124,23 @@ export default function Quiz({ go }: { go: (r: Route) => void }) {
         let grew = cur.grew ?? 0
         if (!cur.applied) {
           grew = 0
-          await db.transaction('rw', db.words, async () => {
+          await db.transaction('rw', db.words, db.kv, async () => {
+            const graded = []
             for (let i = 0; i < cur.items.length; i++) {
               if (!cur.rev[i]) continue
               const w = await db.words.get(cur.items[i].wordId)
               if (!w) continue
               const wrongNow = isWrong(cur, i)
+              graded.push({ id: w.id!, ok: !wrongNow })
               const c = w.correctCount + (wrongNow ? 0 : 1), x = w.wrongCount + (wrongNow ? 1 : 0)
               if (stageFor(c, x) > stageFor(w.correctCount, w.wrongCount)) grew++
               await db.words.update(w.id!, { correctCount: c, wrongCount: x })
             }
+            await recordBatch(graded)
+            await addActivity(graded.length)
+            await db.kv.put({ key: 'activeQuiz', value: { ...cur, finished: true, applied: true, grew } })
           })
         }
-        if (!cur.applied) await addActivity(cur.items.filter((_, i) => cur.rev[i]).length)
-        await db.kv.put({ key: 'activeQuiz', value: { ...cur, finished: true, applied: true, grew } })
         localStorage.removeItem('inQuiz')
         go({ n: 'result' })
       },

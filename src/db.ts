@@ -93,6 +93,8 @@ export const DEFAULTS: Settings = {
   seeded: false,
   penSize: 'm',
   dailyGoal: 20,
+  newCards: 10,
+  cardFolders: null,
   nickname: '',
   setSort: 'name',
   setView: 'card',
@@ -111,7 +113,7 @@ export function useSettings(): Settings {
 }
 
 export const WEAK_MIN = 2 // 취약 단어: 오답 2회 이상
-export const isWeak = (w: Word) => w.wrongCount >= WEAK_MIN
+
 
 /** 폴더·세트·단어 전체 삭제 (clear() 는 삭제 기록이 남지 않아 동기화되지 않으므로 쓰지 않음) */
 async function clearLibrary() {

@@ -1,10 +1,12 @@
+import { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ChevronRight, Layers, Star, TriangleAlert } from 'lucide-react'
-import { db, isWeak } from '../db'
+import { db, useSettings } from '../db'
 import { Header } from '../components/ui'
 import { Garden, Greeting, StreakCard } from '../components/Progress'
 import ResumeCard from '../components/ResumeCard'
-import { srsSplit, useSrs } from '../lib/progress'
+import { dayKey, srsSplit, useSrs, useStudyLog, weakWord } from '../lib/progress'
+import type { Word } from '../types'
 import type { Route } from '../App'
 
 const card = 'rounded-2xl border border-black/[0.06] bg-white shadow-sm'
@@ -13,8 +15,33 @@ export default function Home({ go }: { go: (r: Route) => void }) {
   const loadedWords = useLiveQuery(() => db.words.toArray(), [])
   const words = loadedWords ?? []
   const folders = useLiveQuery(() => db.folders.toArray(), []) ?? []
+  const settings = useSettings()
+  const log = useStudyLog()
+  const isWeak = (w: Word) => weakWord(w, log)
   const srs = useSrs()
-  const { due, fresh } = srsSplit(words, srs)
+  const sets = useLiveQuery(() => db.sets.toArray(), []) ?? []
+  const scope = words.filter(w => settings.cardFolders === null || settings.cardFolders.includes(w.folderId))
+  const { due, fresh } = srsSplit(scope, srs, settings.newCards)
+  const [day, setDay] = useState(() => dayKey())
+  useEffect(() => {
+    const refresh = () => setDay(dayKey())
+    const timer = window.setInterval(refresh, 30000)
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', refresh)
+    }
+  }, [])
+  const mistakes = words.filter(w => {
+    const at = log[w.id!]?.wrongAt
+    return at && dayKey(new Date(at)) === day
+  })
+  const last = new Map<string, number>()
+  for (const w of words) {
+    const at = log[w.id!]?.at
+    if (at && at > (last.get(w.setId) ?? 0)) last.set(w.setId, at)
+  }
+  const studied = sets.filter(s => last.has(s.id!)).sort((a,b) => last.get(b.id!)! - last.get(a.id!)!).slice(0,3)
   const today = [...due, ...fresh]
   const stars = words.filter((w) => w.starred)
   const weak = words.filter(isWeak)
@@ -44,15 +71,15 @@ export default function Home({ go }: { go: (r: Route) => void }) {
 
         {words.length > 0 && (
           <button
-            disabled={!today.length}
-            onClick={() => go({ n: 'drill', kind: 'flash', ids: ids(today), title: '오늘의 카드' })}
+            disabled={!!scope.length && !today.length}
+            onClick={() => !scope.length ? go({ n: 'settings' }) : go({ n: 'drill', kind: 'flash', ids: ids(today), title: '오늘의 카드' })}
             className="w-full text-left flex items-center gap-4 rounded-2xl bg-accent-brand text-white shadow-sm p-5 transition-all active:scale-[0.995] disabled:bg-zinc-200 disabled:text-zinc-400"
           >
             <span className="w-11 h-11 rounded-xl bg-white/20 inline-flex items-center justify-center shrink-0"><Layers size={22} strokeWidth={1.5} /></span>
             <span className="min-w-0 flex-1">
               <span className="block text-[17px] font-semibold tracking-tight">오늘의 카드 암기</span>
               <span className="block text-sm opacity-85 mt-0.5">
-                {today.length ? `복습 ${due.length}장 · 새 카드 ${fresh.length}장` : '오늘 볼 카드를 모두 끝냈어요 👏'}
+                {today.length ? `복습 ${due.length}장 · 새 카드 ${fresh.length}장` : scope.length ? '오늘 남은 카드가 없어요' : '설정에서 학습할 폴더를 선택하세요'}
               </span>
             </span>
             {today.length > 0 && <ChevronRight size={20} strokeWidth={1.5} className="shrink-0 opacity-80" />}
@@ -78,6 +105,31 @@ export default function Home({ go }: { go: (r: Route) => void }) {
               <span className="block mt-1.5 text-2xl font-semibold tracking-tight text-ink tabular-nums">{weak.length}</span>
             </button>
           </div>
+        )}
+
+        {mistakes.length > 0 && (
+          <button className={`${card} w-full flex items-center gap-2 p-4 text-left`}
+            onClick={() => go({ n: 'drill', kind: 'choice', ids: ids(mistakes), title: '오늘의 오답' })}>
+            <span className="font-semibold">오늘의 오답 <span className="text-bad">{mistakes.length}개</span></span>
+            <span className="ml-auto text-sm text-accent-ink">다시 풀기</span><ChevronRight size={16} />
+          </button>
+        )}
+
+        {studied.length > 0 && (
+          <section>
+            <h2 className="text-[17px] font-semibold text-ink mb-3">최근 학습한 세트</h2>
+            <div className={`${card} divide-y divide-black/5`}>
+              {studied.map(s => (
+                <button key={s.id} onClick={() => go({ n: 'set', id: s.id! })} className="flex w-full items-center px-5 py-3 text-left">
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-xs text-sub">{folders.find(f => f.id === s.folderId)?.name}</span>
+                    <span className="block truncate font-medium">{s.name}</span>
+                  </span>
+                  <ChevronRight size={16} className="text-sub" />
+                </button>
+              ))}
+            </div>
+          </section>
         )}
 
         {words.length > 0 && <div className={`${card} p-5`}><Garden words={words} /></div>}

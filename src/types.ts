@@ -42,6 +42,8 @@ export interface Settings {
   penSize: 's' | 'm' | 'l'
   /** 하루 목표 단어 수 */
   dailyGoal: number
+  newCards: number
+  cardFolders: ID[] | null
   /** 홈 인사말에 쓰는 닉네임 */
   nickname: string
   /** 세트 정렬: 최신순 / 오래된순 / 이름순 */

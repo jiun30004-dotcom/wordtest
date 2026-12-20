@@ -1,7 +1,8 @@
 import { useRef, useState, useEffect } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Check, Pencil, Plus, Star, Trash2, Volume2 } from 'lucide-react'
-import { db, isWeak, useSettings } from '../db'
+import { useStudyLog, weakWord } from '../lib/progress'
+import { db, useSettings } from '../db'
 import { speak } from '../lib/tts'
 import { startQuiz } from '../lib/quiz'
 import type { ID, Mode, Word } from '../types'
@@ -12,13 +13,19 @@ import type { Route } from '../App'
 
 type Filter = 'all' | 'star' | 'weak'
 
-export default function SetPage({ id, go }: { id: ID; go: (r: Route) => void }) {
+export default function SetPage({ id, go, focus }: { id: ID; focus?: ID; go: (r: Route) => void }) {
   // 없으면 null (다른 기기에서 삭제된 경우), 불러오는 중이면 undefined
   const set = useLiveQuery(async () => (await db.sets.get(id)) ?? null, [id])
   const words = useLiveQuery(() => db.words.where('setId').equals(id).sortBy('createdAt'), [id]) ?? []
   const folder = useLiveQuery(() => (set ? db.folders.get(set.folderId) : undefined), [set])
   useEffect(() => { if (set === null) go({ n: 'folders' }) }, [set])
+  const target = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (focus && target.current) target.current.scrollIntoView({ block: 'center' })
+  }, [focus, words.length, !!folder])
   const settings = useSettings()
+  const log = useStudyLog()
+  const isWeak = (w: Word) => weakWord(w, log)
   const [filter, setFilter] = useState<Filter>('all')
   const [editing, setEditing] = useState<ID | null>(null)
   const [showEx, setShowExState] = useState(() => localStorage.getItem('showExamples') !== '0')
@@ -125,8 +132,9 @@ export default function SetPage({ id, go }: { id: ID; go: (r: Route) => void }) 
                 ) : (
                   <div
                     key={w.id}
+                    ref={focus === w.id ? target : undefined}
                     onClick={selecting ? () => toggle(w.id!) : undefined}
-                    className={`pl-4 sm:pl-5 pr-2 py-3 ${selecting ? 'cursor-pointer' : ''} ${selecting && picked.has(w.id!) ? 'bg-accent/[0.06]' : ''}`}
+                    className={`${focus === w.id ? "bg-accent-soft" : ""} pl-4 sm:pl-5 pr-2 py-3 ${selecting ? 'cursor-pointer' : ''} ${selecting && picked.has(w.id!) ? 'bg-accent/[0.06]' : ''}`}
                   >
                   <div className={`flex ${showEx && w.example ? 'items-start' : 'items-center'} gap-2 min-h-[32px]`}>
                     {selecting && (

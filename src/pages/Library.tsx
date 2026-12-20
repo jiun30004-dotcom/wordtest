@@ -11,6 +11,8 @@ import type { Route } from '../App'
 type Tab = 'all' | Lang
 
 export default function Library({ go }: { go: (r: Route) => void }) {
+  const [query, setQuery] = useState('')
+  const [limit, setLimit] = useState(30)
   const [tab, setTab] = useState<Tab>('all')
   const [creating, setCreating] = useState(false)
   const [csv, setCsv] = useState(false)
@@ -27,6 +29,12 @@ export default function Library({ go }: { go: (r: Route) => void }) {
     return out
   }, []) ?? {}
 
+  const term = query.trim().normalize().toLowerCase()
+  const results = useLiveQuery(async () => {
+    if (!term) return []
+    const pool = tab === 'all' ? db.words.toCollection() : db.words.where('lang').equals(tab)
+    return pool.filter(w => [w.foreign, w.korean].some(s => s.normalize().toLowerCase().includes(term))).toArray()
+  }, [term, tab])
   const shown = folders.filter((f) => tab === 'all' || f.lang === tab)
   const stat = (id: ID) => {
     const c = counts[id] ?? { words: 0, stars: 0 }
@@ -59,7 +67,29 @@ export default function Library({ go }: { go: (r: Route) => void }) {
           </div>
         </div>
 
-        {shown.length === 0 ? (
+        <input type="search" className={inputCls} placeholder="전체 단어 검색 · 외국어 또는 뜻" aria-label="전체 단어 검색"
+          value={query} onChange={e => { setQuery(e.target.value); setLimit(30) }} />
+        {term ? (
+          <section>
+            <h2 className="text-sm text-sub mb-3">{results ? `검색 결과 ${results.length}개` : '검색 중…'}</h2>
+            <div className="bg-white rounded-2xl divide-y divide-black/5 shadow-sm">
+              {results?.slice(0, limit).map(w => (
+                <div key={w.id} className="flex items-center gap-2 px-4 py-3">
+                  <button className="min-w-0 flex-1 text-left" onClick={() => go({ n: 'set', id: w.setId, focus: w.id })}>
+                    <span className="block font-semibold break-words">{w.foreign}</span>
+                    <span className="block text-sm break-words">{w.korean}</span>
+                    <span className="block truncate text-xs text-sub mt-1">{folders.find(f => f.id === w.folderId)?.name} › {sets.find(s => s.id === w.setId)?.name}</span>
+                  </button>
+                  <button className="w-11 h-11 grid place-items-center" aria-label="별표" aria-pressed={!!w.starred}
+                    onClick={() => db.words.update(w.id!, { starred: w.starred ? 0 : 1 })}>
+                    <Star size={19} className={w.starred ? 'fill-amber-400 text-amber-400' : 'text-zinc-300'} />
+                  </button>
+                </div>
+              ))}
+            </div>
+            {results && results.length > limit && <button className="w-full py-4 text-accent-ink" onClick={() => setLimit(limit + 30)}>더 보기</button>}
+          </section>
+        ) : shown.length === 0 ? (
           <EmptyState pose="cards" className="py-12">
             폴더가 없습니다. 폴더를 만들거나 CSV를 업로드하세요.
           </EmptyState>

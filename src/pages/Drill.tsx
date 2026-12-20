@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Check, ChevronLeft, RotateCcw, Volume2, X } from 'lucide-react'
 import { db, useSettings } from '../db'
 import { shuffleArr } from '../lib/quiz'
-import { addActivity, recordStudy, srsApply } from '../lib/progress'
+import { rate, undoRating } from '../lib/rating'
 import { speak } from '../lib/tts'
 import type { Back, ID, Word } from '../types'
 import { Btn, Seg } from '../components/ui'
@@ -13,15 +13,6 @@ import type { Route } from '../App'
 export type DrillKind = 'flash' | 'choice'
 type Dir = 'f2k' | 'k2f'
 const DIR_KEY = 'drillDir'
-
-/** 맞힘/헷갈림을 단어 기록에 반영 (시험과 같은 숙련도·취약 단어 계산에 쓰임) */
-async function mark(id: ID, ok: boolean) {
-  const w = await db.words.get(id)
-  if (!w) return
-  await db.words.update(id, ok ? { correctCount: w.correctCount + 1 } : { wrongCount: w.wrongCount + 1 })
-  await recordStudy(id)
-  await addActivity(1)
-}
 
 /**
  * 폰용 암기 모드 (쓰지 않고 누르기만 한다)
@@ -75,27 +66,44 @@ export default function Drill({ go, kind, ids, title, back, cram }: { go: (r: Ro
 
   const advance = () => { setFlipped(false); setPicked(null); setPos((p) => p + 1) }
 
-  const judge = (ok: boolean) => {
-    if (!w || !id) return
-    mark(id, ok)
-    // 간격 반복: 처음 답한 결과만 일정에 반영 (헷갈린 뒤 다시 맞힌 건 그대로 내일 복습)
-    if (kind === 'flash' && !cram && !missed.includes(id) && !known.includes(id)) srsApply(id, ok)
-    if (ok) { if (!missed.includes(id)) setKnown((k) => (k.includes(id) ? k : [...k, id])) }
-    else {
-      setMissed((m) => (m.includes(id) ? m : [...m, id]))
-      if (flash) setQueue((q) => [...q, id]) // 헷갈린 카드는 맨 뒤에서 다시
-    }
+  const [undo, setUndo] = useState<(() => Promise<void>) | null>(null)
+  const busy = useRef(false)
+  const judge = async (ok: boolean) => {
+    if (!w || !id || busy.current || picked !== null) return
+    busy.current = true
+    try {
+      const rating = await rate(id, ok, kind === 'flash' && !cram && !missed.includes(id) && !known.includes(id))
+      setUndo(flash ? () => async () => {
+        if (busy.current) return
+        busy.current = true
+        try {
+          await undoRating(rating)
+          setQueue(queue); setPos(pos); setKnown(known); setMissed(missed)
+          setDir(dir); setFlipped(true)
+        } catch (e) { alert((e as Error).message) }
+        finally { setUndo(null); busy.current = false }
+      } : null)
+      if (ok) {
+        if (!missed.includes(id)) setKnown((k) => k.includes(id) ? k : [...k, id])
+      } else {
+        setMissed((m) => m.includes(id) ? m : [...m, id])
+        if (flash) setQueue((q) => [...q, id])
+      }
+      if (flash) advance()
+      else if (ok) timer.current = window.setTimeout(advance, 700)
+    } catch {
+      setPicked(null)
+      alert('학습 결과를 저장하지 못했어요. 다시 시도해 주세요.')
+    } finally { busy.current = false }
   }
-  const knowIt = (ok: boolean) => { judge(ok); advance() }
   const choose = (opt: string) => {
-    if (picked !== null || !w) return
+    if (picked !== null || busy.current || !w) return
     setPicked(opt)
-    const ok = opt === answer
-    judge(ok)
-    if (ok) timer.current = window.setTimeout(advance, 700)
+    void judge(opt === answer)
   }
 
   const restart = (only?: ID[]) => {
+    setUndo(null)
     const base = only ?? ids
     setQueue(shuffleArr(base)); setPos(0); setFlipped(false); setPicked(null); setKnown([]); setMissed([])
   }
@@ -118,6 +126,7 @@ export default function Drill({ go, kind, ids, title, back, cram }: { go: (r: Ro
           <span>나가기</span>
         </button>
         <div className="min-w-0 flex-1 font-semibold text-[17px] tracking-tight text-ink truncate">{title}</div>
+        {undo && <button className="shrink-0 text-sm text-accent-ink h-11 px-1" onClick={undo}>평가 취소</button>}
         <div className="shrink-0 text-xs font-medium text-sub tabular-nums px-2 py-1 rounded-md bg-[#F1F3F5]">
           {Math.min(pos + 1, list.length)} / {list.length}
         </div>
@@ -208,8 +217,8 @@ export default function Drill({ go, kind, ids, title, back, cram }: { go: (r: Ro
               </button>
             </div>
             <div className="shrink-0 grid grid-cols-2 gap-3">
-              <Btn className="h-14 text-[18px]" disabled={!flipped} onClick={() => knowIt(false)}><X size={20} strokeWidth={1.75} className="text-bad" /><span>헷갈려요</span></Btn>
-              <Btn primary className="h-14 text-[18px]" disabled={!flipped} onClick={() => knowIt(true)}><Check size={20} strokeWidth={1.75} /><span>알아요</span></Btn>
+              <Btn className="h-14 text-[18px]" disabled={!flipped} onClick={() => judge(false)}><X size={20} strokeWidth={1.75} className="text-bad" /><span>헷갈려요</span></Btn>
+              <Btn primary className="h-14 text-[18px]" disabled={!flipped} onClick={() => judge(true)}><Check size={20} strokeWidth={1.75} /><span>알아요</span></Btn>
             </div>
           </>
         ) : (

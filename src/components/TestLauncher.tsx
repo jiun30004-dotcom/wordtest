@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { AlertCircle, BookOpen, Layers, ListChecks, Play, Shuffle, Star } from 'lucide-react'
-import { isWeak } from '../db'
+import { useSettings } from '../db'
 import type { Mode, Word } from '../types'
 import { Btn, Seg } from './ui'
 import { Garden } from './Progress'
-import { srsSplit, useSrs } from '../lib/progress'
+import { srsSplit, useSrs, useStudyLog, weakWord } from '../lib/progress'
 import { pickSrsCards, pickWords } from '../lib/quiz'
 
 const MODE_KEY = 'lastMode'
@@ -44,9 +44,12 @@ export default function TestLauncher({ words, allLabel, onRun, onStudy, onDrill,
   const tag = (label: string, total: number) => (limit > 0 && total > limit ? `${label} (랜덤 ${limit})` : label)
 
   const stars = words.filter((w) => w.starred)
+  const settings = useSettings()
+  const log = useStudyLog()
+  const isWeak = (w: Word) => weakWord(w, log)
   const weak = words.filter(isWeak)
   const srs = useSrs()
-  const { due, fresh } = srsSplit(words, srs)
+  const { due, fresh } = srsSplit(words, srs, settings.newCards)
   const todayCards = [...due, ...fresh]
 
   return (

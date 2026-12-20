@@ -10,7 +10,9 @@ const date = (v: string) => /^\d{4}-\d\d-\d\d$/.test(v) && Number.isFinite(Date.
 export function checkHistory(h: HistoryData) {
   if (!map(h) || !map(h?.activity) || !map(h.studied) || !map(h.srs) ||
     Object.entries(h.activity).some(([k,n]) => !date(k) || !count(n)) ||
-    Object.entries(h.studied).some(([id,x]) => !validId(id) || !x || !count(x.n) || !count(x.at)) ||
+    Object.entries(h.studied).some(([id,x]) => !validId(id) || !x || !count(x.n) || !count(x.at) ||
+      (x.wrongAt !== undefined && !count(x.wrongAt)) ||
+      (x.hits !== undefined && (!Array.isArray(x.hits) || x.hits.length > 3 || !x.hits.every(count)))) ||
     Object.entries(h.srs).some(([id,x]) => !validId(id) || !x || !count(x.box) || x.box > 5 ||
       !date(x.due) || (x.born !== undefined && !date(x.born)) || (x.at !== undefined && !count(x.at)))) {
     throw new Error('학습 기록 형식이 올바르지 않습니다.')
@@ -31,7 +33,9 @@ export function checkBackup(data: any) {
     }
   }
   const settings = data.settings ?? {}
-  if ((settings.nickname !== undefined && typeof settings.nickname !== 'string') ||
+  if ((settings.newCards !== undefined && (!count(settings.newCards) || settings.newCards > 999)) ||
+      (settings.cardFolders != null && (!Array.isArray(settings.cardFolders) || !settings.cardFolders.every(validId))) ||
+      (settings.nickname !== undefined && typeof settings.nickname !== 'string') ||
       (settings.dailyGoal !== undefined && (!count(settings.dailyGoal) || !settings.dailyGoal))) {
     throw new Error('백업 설정이 올바르지 않습니다.')
   }

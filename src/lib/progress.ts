@@ -1,6 +1,6 @@
 import { editHistory, type HistoryData } from './history'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { db } from '../db'
+import { db, WEAK_MIN } from '../db'
 import type { Word } from '../types'
 
 /* ---------- 단어 숙련도 (맞힌 횟수 − 틀린 횟수×2 로 계산) ---------- */
@@ -50,10 +50,29 @@ export function streakOf(days: Days): number {
 
 /** 단어별 학습 기록: 몇 번 써 봤는지, 마지막으로 언제 했는지 */
 export type StudyLog = HistoryData['studied']
-export async function recordStudy(id: string) {
-  const at = Date.now()
-  await editHistory('studied', (local, total) => {
-    for (const log of [local, total]) log[id] = { n: (log[id]?.n ?? 0) + 1, at }
+export function useStudyLog(): StudyLog {
+  return useLiveQuery(async () => (await db.kv.get('studied'))?.value, []) ?? {}
+}
+
+export function weakWord(w: Word, log: StudyLog) {
+  return w.wrongCount >= WEAK_MIN && (log[w.id!]?.hits?.length ?? 0) < 3
+}
+
+export function recordStudy(id: string, ok?: boolean) {
+  return recordBatch([{ id, ok }])
+}
+
+export function recordBatch(items: { id: string; ok?: boolean }[]) {
+  return editHistory('studied', (local, total) => {
+    for (const { id, ok } of items) {
+      const at = Math.max(Date.now(), (total[id]?.at ?? 0) + 1)
+      for (const log of [local, total]) {
+        const entry = log[id] ?? { n: 0, at }
+        if (ok === false) { entry.wrongAt = at; entry.hits = [] }
+        if (ok === true) entry.hits = [...(entry.hits ?? []), at].slice(-3)
+        log[id] = { ...entry, n: entry.n + 1, at }
+      }
+    }
   })
 }
 
@@ -77,11 +96,11 @@ export function useSrs(): SrsMap {
   return useLiveQuery(async () => ((await db.kv.get('srs'))?.value ?? {}) as SrsMap, []) ?? {}
 }
 /** 오늘 복습할 카드(기한이 된 것)와 아직 시작 안 한 새 카드로 나눈다 */
-export function srsSplit<T extends { id?: string }>(words: T[], m: SrsMap) {
+export function srsSplit<T extends { id?: string }>(words: T[], m: SrsMap, limit = SRS_NEW_PER_DAY) {
   const today = dayKey()
   // 오늘 이미 시작한 새 카드 수를 빼고 남은 만큼만 새 카드로 보여 준다
   const startedToday = Object.values(m).filter((e) => e.born === today).length
-  const quota = Math.max(0, SRS_NEW_PER_DAY - startedToday)
+  const quota = Math.max(0, limit - startedToday)
   return {
     due: words.filter((w) => m[w.id!] && m[w.id!].due <= today),
     fresh: words.filter((w) => !m[w.id!]).slice(0, quota),

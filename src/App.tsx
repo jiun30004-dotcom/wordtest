@@ -20,7 +20,7 @@ export type Route =
   | { n: 'folders' }
   | { n: 'tests' }
   | { n: 'folder'; id: ID }
-  | { n: 'set'; id: ID }
+  | { n: 'set'; id: ID; focus?: ID }
   | { n: 'quiz' }
   | { n: 'study'; ids: ID[]; title: string; back?: Back }
   | { n: 'drill'; kind: DrillKind; ids: ID[]; title: string; back?: Back; cram?: boolean }
@@ -47,7 +47,7 @@ export default function App() {
       case 'folders': return <Library go={go} />
       case 'tests': return <Tests go={go} />
       case 'folder': return <FolderPage id={route.id} go={go} />
-      case 'set': return <SetPage id={route.id} go={go} />
+      case 'set': return <SetPage focus={route.focus} id={route.id} go={go} />
       case 'quiz': return <Quiz go={go} />
       case 'study': return <Study go={go} ids={route.ids} title={route.title} back={route.back} />
       case 'drill': return <Drill go={go} kind={route.kind} ids={route.ids} title={route.title} back={route.back} cram={route.cram} />

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Settings as SettingsT } from '../types'
 import { Download, FolderPlus, Trash2, Upload } from 'lucide-react'
-import { deleteAllData, exportAll, importAll, saveSettings, useSettings } from '../db'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { db, deleteAllData, exportAll, importAll, saveSettings, useSettings } from '../db'
 import { useSync } from '../lib/sync'
 import SyncCard from '../components/SyncCard'
 import { seedSamples } from '../seed'
@@ -35,6 +36,7 @@ function useKeyboardInset() {
 
 export default function Settings({ go }: { go: (r: Route) => void }) {
   const saved = useSettings()
+  const folders = useLiveQuery(() => db.folders.toArray(), []) ?? []
   const kb = useKeyboardInset()
   const [draft, setDraft] = useState<Partial<SettingsT>>({})
   const st = { ...saved, ...draft }
@@ -98,6 +100,28 @@ export default function Settings({ go }: { go: (r: Route) => void }) {
               onChange={(e) => set({ nickname: e.target.value })}
               onKeyDown={(e) => { if (e.key === 'Enter') doSave() }}
             />
+          </Row>
+          <Row title="하루 새 카드" desc="복습 카드는 제한 없이 표시해요. 0장을 선택하면 복습만 합니다.">
+            <Seg small value={String(st.newCards)} onChange={v => set({ newCards: Number(v) })}
+              options={[0, 5, 10, 20, 30].map(n => ({ v: String(n), label: n + '장' }))} />
+          </Row>
+          <Row title="오늘의 카드 폴더" desc="홈에서 학습할 폴더를 선택하세요. 전체를 선택하면 새 폴더도 포함됩니다.">
+            <label className="flex gap-3 items-center min-h-11">
+              <input type="checkbox" checked={st.cardFolders === null} onChange={e => set({ cardFolders: e.target.checked ? null : [] })} />
+              전체 폴더
+            </label>
+            <div className="max-h-52 overflow-auto">
+              {folders.map(f => (
+                <label key={f.id} className="flex gap-3 items-center min-h-11">
+                  <input type="checkbox" checked={st.cardFolders === null || st.cardFolders.includes(f.id!)}
+                    onChange={e => {
+                      const ids = st.cardFolders ?? folders.map(x => x.id!)
+                      set({ cardFolders: e.target.checked ? [...ids, f.id!] : ids.filter(x => x !== f.id) })
+                    }} />
+                  <span className="truncate">{f.name}</span>
+                </label>
+              ))}
+            </div>
           </Row>
           <Row title="하루 목표" desc="하루에 공부할 단어 수. 시험·필기·카드·객관식 학습량을 합산합니다. 목표는 기기별로 설정합니다.">
             <Seg value={String(st.dailyGoal)} onChange={(v) => set({ dailyGoal: Number(v) })} options={['10', '20', '30', '50'].map((v) => ({ v, label: `${v}단어` }))} />

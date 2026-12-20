@@ -4,7 +4,7 @@ import { db, uuid, notifyChange } from '../db'
 
 export type HistoryData = {
   activity: Record<string, number>
-  studied: Record<string, { n: number; at: number }>
+  studied: Record<string, { n: number; at: number; wrongAt?: number; hits?: number[] }>
   srs: Record<string, { box: number; due: string; born?: string; at?: number }>
 }
 type Part = { id: string; epoch: number; updated_at: number; payload: HistoryData }
@@ -21,7 +21,7 @@ async function writeHistory(data: HistoryData) {
 }
 
 // 기존 기기의 기록은 최초 1회만 이 기기의 몫으로 가져온다.
-async function own(): Promise<Part> {
+export async function ensureHistory(): Promise<Part> {
   const saved = await db.kv.get('localHistory')
   if (saved) return saved.value
   const part = { id: uuid(), epoch: 0, updated_at: 1, payload: await readHistory() }
@@ -30,7 +30,7 @@ async function own(): Promise<Part> {
 }
 
 export async function replaceHistory(payload = empty()) {
-  const part = await own()
+  const part = await ensureHistory()
   part.epoch = part.updated_at = Math.max(Date.now(), part.epoch + 1, part.updated_at + 1)
   part.payload = payload
   await db.kv.put({ key: 'localHistory', value: part })
@@ -39,7 +39,7 @@ export async function replaceHistory(payload = empty()) {
 
 export async function editHistory<K extends keyof HistoryData>(key: K, update: (data: HistoryData[K], total: HistoryData[K]) => void) {
   await db.transaction('rw', db.kv, async () => {
-    const part = await own()
+    const part = await ensureHistory()
     const total = (await db.kv.get(key))?.value ?? {}
     update(part.payload[key], total)
     part.updated_at = Math.max(Date.now(), part.updated_at + 1)
@@ -54,7 +54,9 @@ function combine(parts: Part[]) {
     for (const [day,n] of Object.entries(payload.activity)) result.activity[day] = (result.activity[day] ?? 0) + n
     for (const [id,entry] of Object.entries(payload.studied)) {
       const prev = result.studied[id]
-      result.studied[id] = { n: (prev?.n ?? 0) + entry.n, at: Math.max(prev?.at ?? 0, entry.at) }
+      const wrongAt = Math.max(prev?.wrongAt ?? 0, entry.wrongAt ?? 0)
+      const hits = [...(prev?.hits ?? []), ...(entry.hits ?? [])].filter(t => t > wrongAt).sort((a,b) => a-b).slice(-3)
+      result.studied[id] = { n: (prev?.n ?? 0) + entry.n, at: Math.max(prev?.at ?? 0, entry.at), wrongAt, hits }
     }
     for (const [id,card] of Object.entries(payload.srs)) {
       const prev = result.srs[id]
@@ -72,7 +74,7 @@ export async function syncHistory(client: SupabaseClient, uid: string) {
     if (error.code === 'PGRST205' || error.code === '42P01') throw new Error('학습 기록 동기화를 위해 Supabase schema.sql을 적용해 주세요.')
     throw error
   }
-  const local = await db.transaction('rw', db.kv, own)
+  const local = await db.transaction('rw', db.kv, ensureHistory)
   const epoch = Math.max(local.epoch, ...data.map(x => x.epoch))
   const others = data.filter(x => x.epoch === epoch && x.id !== local.id)
   const cacheKey = 'historyPeers:' + uid
@@ -91,7 +93,7 @@ export async function syncHistory(client: SupabaseClient, uid: string) {
     if (sent.error) throw sent.error
   }
   await db.transaction('rw', db.kv, async () => {
-    const current = await own()
+    const current = await ensureHistory()
     if (current.epoch > epoch) return
     const owner = (await db.kv.get('historyOwner'))?.value
     if (!peersChanged && current.epoch === epoch && owner === uid) return
