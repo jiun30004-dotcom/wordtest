@@ -1,11 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import type { Route } from '../App'
 import { Header } from '../components/ui'
 import { EmptyState } from '../components/Mascot'
 import { db, useSettings } from '../db'
 import { dayKey, useActivity, useSrs, useStudyLog } from '../lib/progress'
-import { forecast, isExam, offset, records, retryIds, score, type Entry } from '../lib/records'
+import { forecast, isExam, offset, viewRecords, retryIds, score, type Entry } from '../lib/records'
 import { loadSession, startQuiz } from '../lib/quiz'
 import type { Word } from '../types'
 
@@ -17,27 +17,29 @@ const when = (at: number) => new Date(at).toLocaleString('ko-KR', { dateStyle:'s
 const rowsOf = (entries: Entry[]) => entries.flatMap(e => e.items.map((item,index) => ({ e, item, index })))
 type Rows = ReturnType<typeof rowsOf>
 
-function Answers({ rows, live, selected, toggle }: {
-  rows: Rows; live: Map<string,Word>; selected?: string[]; toggle?: (id:string) => void
+function Answers({ rows, live, selected, toggle, link }: {
+  link?: (entry:Entry,id:string)=>void; rows: Rows; live: Map<string,Word>; selected?: string[]; toggle?: (id:string) => void
 }) {
   const [limit, setLimit] = useState(30)
   if (!rows.length) return <EmptyState>표시할 상세 기록이 없어요.</EmptyState>
   return <div className="divide-y">
-    {rows.slice(0,limit).map(({e,item:i,index}) => <label key={e.id+':'+index} className="flex gap-3 py-3">
-      {toggle && <input type="checkbox" disabled={!live.has(i.id)} checked={selected?.includes(i.id)} onChange={() => toggle(i.id)} />}
+    {rows.slice(0,limit).map(({e,item:i,index}) => {
+      const Row = toggle ? 'label' : 'div'
+      return <Row key={e.id+':'+index} className="flex gap-3 py-3">
+      {toggle && <input aria-label={i.prompt} type="checkbox" disabled={!live.has(i.id)} checked={selected?.includes(i.id)} onChange={() => toggle(i.id)} />}
       <span className="min-w-0 flex-1">
         <span className="block text-xs text-sub">{when(e.at)} · {labels[e.mode]} {e.title} {!live.has(i.id) && '· 삭제됨'}</span>
-        <strong>{i.prompt}</strong>
+        {link && live.has(i.id) && isExam(e) ? <button className="text-accent-brand underline" onClick={()=>link(e,i.id)}>{i.prompt}</button> : <strong>{i.prompt}</strong>}
         {i.ok !== undefined && <span className={i.ok ? 'text-accent-brand' : 'text-bad'}> · {i.partial && '부분 정답 → '}{i.ok ? '정답' : '오답'}</span>}
         {i.given && <span className="block text-sm">내 답　{i.given}</span>}
         <span className="block text-sm text-sub">정답　{i.answer || '기록 없음'}</span>
       </span>
-    </label>)}
+    </Row>})}
     {rows.length > limit && <button className={pill(false)} onClick={() => setLimit(limit+30)}>더 보기</button>}
   </div>
 }
 
-function Exam({ e, live, go }: { e: Entry; live: Map<string,Word>; go: (r:Route)=>void }) {
+function Exam({ e, live, go, expanded }: { expanded:boolean; e: Entry; live: Map<string,Word>; go: (r:Route)=>void }) {
   const {pct,correct,wrong} = score(e.items)
   const ids = retryIds(e.items,live)
   const seconds = Math.floor(e.elapsed/1000)
@@ -47,7 +49,7 @@ function Exam({ e, live, go }: { e: Entry; live: Map<string,Word>; go: (r:Route)
     await startQuiz({ wordIds:ids, title:e.title.split(' · ')[0]+' · 오답', mode:e.mode as 'sheet'|'focus'|'tts', back:{n:'tests'} })
     go({n:'quiz'})
   }
-  const [open,setOpen] = useState(false)
+  const [open,setOpen] = useState(expanded)
   return <section className={card}>
     <button className="w-full text-left" aria-expanded={open} onClick={() => setOpen(!open)}>
       <span className="block text-xs text-sub">{when(e.at)} · {labels[e.mode]}</span>
@@ -57,26 +59,25 @@ function Exam({ e, live, go }: { e: Entry; live: Map<string,Word>; go: (r:Route)
     </button>
     {open && <>
       {!!ids.length && <button className={pill(true)} onClick={retry}>오답 {ids.length}개 재시험</button>}
-      <Answers rows={rowsOf([e])} live={live}/>
+      <Answers rows={rowsOf([e])} live={live} link={(_,id)=>live.has(id) && go({n:'records',view:'word',id})}/>
     </>}
   </section>
 }
 
-function Notebook({rows,live,go}:{rows:Rows;live:Map<string,Word>;go:(r:Route)=>void}) {
-  const [filter,setFilter] = useState('최근 7일')
+function Notebook({rows,live,go,filter,setFilter}:{filter:string;setFilter?:(value:string)=>void;rows:Rows;live:Map<string,Word>;go:(r:Route)=>void}) {
   const [selected,setSelected] = useState<string[]>([])
   const errors = rows.filter(r => r.item.ok === false)
   const counts = new Map<string,number>()
   for (const {item} of errors) counts.set(item.id,(counts.get(item.id) ?? 0)+1)
   const today = dayKey()
   const start = offset(today,-6)
-  const visible = errors.filter(({e,item}) => filter === '전체' || (filter === '오늘' && e.day === today) ||
+  const visible = !setFilter ? errors : errors.filter(({e,item}) => filter === '전체' || (filter === '오늘' && e.day === today) ||
     (filter === '최근 7일' && e.day >= start && e.day <= today) || (filter === '반복 오답' && counts.get(item.id)! >= 2))
   const ids = retryIds(visible.map(r => r.item),live)
   const picked = ids.filter(id => selected.includes(id))
   return <section className={card}>
-    <div className="flex gap-1 flex-wrap">{['오늘','최근 7일','전체','반복 오답'].map(f =>
-      <button key={f} className={pill(filter===f)} onClick={() => {setFilter(f);setSelected([])}}>{f}</button>)}</div>
+    {setFilter && <div className="flex gap-1 flex-wrap">{['오늘','최근 7일','전체','반복 오답'].map(f =>
+      <button key={f} className={pill(filter===f)} onClick={() => {setFilter(f);setSelected([])}}>{f}</button>)}</div>}
     <p className="text-xs text-sub">오답 {visible.length}회 · 복습 가능 {ids.length}단어 {filter==='반복 오답' && '· 2회 이상'}</p>
     {!!ids.length && <div className="flex gap-2 sticky top-16 bg-white py-2">
       <button className={pill(false)} onClick={() => setSelected(picked.length===ids.length ? [] : ids)}>{picked.length===ids.length ? '전체 해제' : '전체 선택'}</button>
@@ -86,17 +87,17 @@ function Notebook({rows,live,go}:{rows:Rows;live:Map<string,Word>;go:(r:Route)=>
   </section>
 }
 
-function Stats({entries,rows,live}:{entries:Entry[];rows:Rows;live:Map<string,Word>}) {
+function Stats({entries,rows,live,go,date,setDate,today}:{go:(r:Route)=>void;date:string;setDate:(d:string)=>void;today:string;entries:Entry[];rows:Rows;live:Map<string,Word>}) {
   const {days,streak} = useActivity()
   const log = useStudyLog()
   const srs = useSrs()
   const settings = useSettings()
   const folders = useLiveQuery(() => db.folders.toArray(),[]) ?? []
-  const today = dayKey()
   const [length,setLength] = useState(7)
-  const [date,setDate] = useState(today)
   const range = Array.from({length},(_,i) => offset(today,1-length+i))
   const period = rows.filter(r => r.e.day >= range[0] && r.e.day <= today)
+  const previous = rows.filter(r=>r.e.day >= offset(today,1-2*length) && r.e.day < range[0])
+  const daily = rows.filter(r=>r.e.day===date)
   const exams = entries.filter(isExam)
   const trend = range.map(d => ({d,...score(exams.filter(e => e.day===d).flatMap(e=>e.items))})).filter(x=>x.pct!=='—')
   const words = [...live.values()]
@@ -110,6 +111,7 @@ function Stats({entries,rows,live}:{entries:Entry[];rows:Rows;live:Map<string,Wo
       <p className="text-sm">전체 학습 <strong>{range.reduce((n,d)=>n+(days[d]??0),0)}회</strong> · 상세 기록 {period.length}회</p>
       <p>고유 단어 <strong>{new Set(period.map(x=>x.item.id)).size}개</strong> · 정답률 <strong>{score(period.map(x=>x.item)).pct}</strong></p>
       <p className="text-xs text-sub">고유 단어와 정답률은 상세 기록 기준이에요. 채점하지 않은 필기는 정답률에서 제외해요.</p>
+      <p className="text-xs text-sub">직전 {length}일 · 상세 {previous.length}회 · 정답률 {score(previous.map(x=>x.item)).pct}</p>
       <h3 className="font-semibold pt-2">시험 정답률 추이</h3>
       {!trend.length && <p className="text-sm text-sub">이 기간에 채점된 시험이 없어요.</p>}
       {trend.map(t=><div key={t.d} className="flex gap-3 text-xs items-center">{t.d.slice(5)}
@@ -135,7 +137,11 @@ function Stats({entries,rows,live}:{entries:Entry[];rows:Rows;live:Map<string,Wo
         })}
       </div>
       <p className="text-sm font-semibold">{date} · 학습 {days[date]??0}회</p>
-      <Answers key={date} rows={rows.filter(r=>r.e.day===date)} live={live}/>
+      {daily.some(r=>r.item.ok===false) && <details key={'errors'+date}>
+        <summary className="text-accent-brand font-semibold cursor-pointer">이날 오답 선택 복습</summary>
+        <Notebook rows={daily} live={live} go={go} filter=""/>
+      </details>}
+      <Answers key={date} rows={daily} live={live}/>
     </section>
     <section className={card}>
       <h3 className="font-semibold">폴더별 진도 · 누적 학습 단어</h3>
@@ -151,31 +157,47 @@ function Stats({entries,rows,live}:{entries:Entry[];rows:Rows;live:Map<string,Wo
 }
 
 export default function Records({route,go}:{route:Extract<Route,{n:'records'}>;go:(r:Route)=>void}) {
-  const entries = useLiveQuery(records,[])
+  const {view,id=''} = route
+  const [today,setToday] = useState(dayKey())
+  const [date,setDate] = useState(today)
+  const [limit,setLimit] = useState(30)
+  const [filter,setFilter] = useState('최근 7일')
+  useEffect(()=>{
+    const refresh = () => {
+      const now = dayKey()
+      if (now !== today) {
+        setDate(d=>d===today ? now : d)
+        setToday(now)
+      }
+    }
+    const timer = setInterval(refresh,15000)
+    window.addEventListener('focus',refresh)
+    return ()=>{clearInterval(timer);window.removeEventListener('focus',refresh)}
+  },[today])
+  const entries = useLiveQuery(()=>viewRecords(view,id,today,date,limit,filter),[view,id,today,date,limit,filter])
   const words = useLiveQuery(()=>db.words.toArray(),[])
   const log = useStudyLog()
   const srs = useSrs()
   if (!entries || !words) return null
   const live = new Map(words.map(w=>[w.id!,w]))
-  const {view,id=''} = route
   const word = live.get(id)
   const exams = entries.filter(isExam)
-  const rows = rowsOf(entries)
-  const first = entries.at(-1)?.day
+  const rows = view==='exams' ? [] : rowsOf(entries)
   const back = () => go(view==='stats'?{n:'home'}:view==='word'?(word?{n:'set',id:word.setId,focus:id}:{n:'folders'}):{n:'tests'})
   return <>
     <Header title={titles[view]} onBack={back}/>
     <main className="max-w-xl mx-auto px-4 py-5 space-y-4 text-ink break-words">
-      <p className="text-xs leading-5 text-sub">{first ? first+'부터 상세 기록을 보관하고 있어요.' : '다음 학습부터 상세 기록이 쌓여요.'} 상세 기록은 이 기기와 JSON 백업에만 남아요. 전체 학습량과 일정에는 이전 기록과 동기화한 기록도 포함돼요.</p>
-      {view==='exams' && (exams.length ? exams.map(e=><Exam key={e.id} e={e} live={live} go={go}/>) : <EmptyState>완료한 시험이 없어요.</EmptyState>)}
-      {view==='errors' && <Notebook rows={rows} live={live} go={go}/>}
-      {view==='stats' && <Stats entries={entries} rows={rows} live={live}/>}
+      <p className="text-xs leading-5 text-sub">상세 기록은 이 기기와 JSON 백업에만 남아요. 전체 학습량과 일정에는 이전 기록과 동기화한 기록도 포함돼요.</p>
+      {view==='exams' && (exams.length ? exams.slice(0,limit).map(e=><Exam expanded={!!id} key={e.id} e={e} live={live} go={go}/>) : <EmptyState>완료한 시험이 없어요.</EmptyState>)}
+      {view==='exams' && exams.length>limit && <button className={pill(false)} onClick={()=>setLimit(limit+30)}>시험 더 보기</button>}
+      {view==='errors' && <Notebook filter={filter} setFilter={setFilter} rows={rows} live={live} go={go}/>}
+      {view==='stats' && <Stats go={go} date={date} setDate={setDate} today={today} entries={entries} rows={rows} live={live}/>}
       {view==='word' && word && <section className={card}>
         <h2 className="text-xl font-bold">{word.foreign} · {word.korean}</h2>
         <p>누적 정답률 {word.correctCount+word.wrongCount ? Math.round(100*word.correctCount/(word.correctCount+word.wrongCount))+'%' : '—'} · 정답 {word.correctCount} · 오답 {word.wrongCount}</p>
         <p className="text-sm">마지막 공부　{log[id] ? when(log[id].at) : '기록 없음'}<br/>다음 복습　{srs[id]?.due ?? '미정'}</p>
         <h3 className="font-semibold pt-2">최근 풀이</h3>
-        <Answers rows={rows.filter(r=>r.item.id===id)} live={live}/>
+        <Answers rows={rows.filter(r=>r.item.id===id)} live={live} link={e=>isExam(e) && go({n:'records',view:'exams',id:e.id})}/>
       </section>}
     </main>
   </>

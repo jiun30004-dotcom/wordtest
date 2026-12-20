@@ -3,6 +3,8 @@ import { checkHistory } from './backup'
 import { db, uuid, notifyChange } from '../db'
 
 export type HistoryData = {
+  resetAt?: number
+  resetOwner?: string
   activity: Record<string, number>
   studied: Record<string, { n: number; at: number; wrongAt?: number; hits?: number[] }>
   srs: Record<string, { box: number; due: string; born?: string; at?: number }>
@@ -29,12 +31,15 @@ export async function ensureHistory(): Promise<Part> {
   return part
 }
 
-export async function replaceHistory(payload = empty()) {
+export async function replaceHistory(payload?: HistoryData) {
   const part = await ensureHistory()
   part.epoch = part.updated_at = Math.max(Date.now(), part.epoch + 1, part.updated_at + 1)
+  // 백업 파일에서 삭제 명령을 가져오지 않는다.
   part.payload = payload
+    ? { ...payload, resetAt: part.payload.resetAt, resetOwner: part.payload.resetOwner }
+    : { ...empty(), resetAt: part.epoch, resetOwner: (await db.kv.get('historyOwner'))?.value }
   await db.kv.put({ key: 'localHistory', value: part })
-  await writeHistory(payload)
+  await writeHistory(part.payload)
 }
 
 export async function editHistory<K extends keyof HistoryData>(key: K, update: (data: HistoryData[K], total: HistoryData[K]) => void) {
@@ -74,7 +79,18 @@ export async function syncHistory(client: SupabaseClient, uid: string) {
     if (error.code === 'PGRST205' || error.code === '42P01') throw new Error('학습 기록 동기화를 위해 Supabase schema.sql을 적용해 주세요.')
     throw error
   }
-  const local = await db.transaction('rw', db.kv, ensureHistory)
+  const local = await db.transaction('rw', db.kv, async () => {
+    const part = await ensureHistory()
+    if (part.payload.resetAt && !part.payload.resetOwner) {
+      part.payload.resetOwner = uid
+      await db.kv.put({ key: 'localHistory', value: part })
+    }
+    return part
+  })
+  if (local.payload.resetOwner !== uid) {
+    delete local.payload.resetAt
+    delete local.payload.resetOwner
+  }
   const epoch = Math.max(local.epoch, ...data.map(x => x.epoch))
   const others = data.filter(x => x.epoch === epoch && x.id !== local.id)
   const cacheKey = 'historyPeers:' + uid
@@ -99,10 +115,13 @@ export async function syncHistory(client: SupabaseClient, uid: string) {
     if (!peersChanged && current.epoch === epoch && owner === uid) return
     await db.kv.put({ key: 'historyOwner', value: uid })
     if (current.epoch < epoch) {
-      await db.kv.where('key').startsWith('entry:').delete()
+      const resetAt = Math.max(0, ...peers.map(p => p.payload.resetOwner === uid && Number.isSafeInteger(p.payload.resetAt) ? p.payload.resetAt! : 0))
+      if ((!owner || owner === uid) && resetAt > current.epoch && resetAt <= epoch) {
+        await db.kv.where('key').startsWith('entry:').delete()
+      }
       current.epoch = epoch
       current.updated_at = Math.max(Date.now(), current.updated_at + 1)
-      current.payload = empty()
+      current.payload = { ...empty(), resetAt, resetOwner: uid }
       await db.kv.put({ key: 'localHistory', value: current })
     }
     await db.kv.put({ key: cacheKey, value: peers })

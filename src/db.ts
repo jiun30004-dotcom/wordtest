@@ -15,6 +15,16 @@ export const uuid = (): ID =>
  * v2 저장소. 동기화를 위해 숫자 자동 ID 대신 UUID를 쓰고, 모든 항목에 updatedAt 을 기록한다.
  * 이전 저장소('wordtest', 숫자 ID)는 지우지 않고 남겨 두며 처음 열 때 한 번 옮겨 온다 (migrateV1).
  */
+function indexEntry(row: KV) {
+  if (!row.key.startsWith('entry:')) return
+  const entry: import('./lib/records').Entry = row.value
+  Object.assign(row, {
+    entryDay: entry.day,
+    entryWords: [...new Set(entry.items.map(item => item.id))],
+    examAt: ['sheet','focus','tts'].includes(entry.mode) ? entry.at : undefined,
+  })
+}
+
 class WordDB extends Dexie {
   folders!: Table<Folder, ID>
   sets!: Table<WSet, ID>
@@ -30,6 +40,9 @@ class WordDB extends Dexie {
       kv: 'key',
       outbox: 'key, table',
     })
+    this.version(2).stores({ kv: 'key, entryDay, *entryWords, examAt' })
+      .upgrade(tx => tx.table('kv').where('key').startsWith('entry:').modify(indexEntry))
+    this.kv.hook('creating', (_, row) => { indexEntry(row) })
   }
 }
 export const db = new WordDB()

@@ -24,6 +24,29 @@ export const isExam = (e: Entry) => ['sheet','focus','tts'].includes(e.mode)
 export const records = async (): Promise<Entry[]> =>
   (await db.kv.where('key').startsWith('entry:').toArray()).map(row => row.value).sort((a,b) => b.at - a.at)
 
+export async function viewRecords(view: 'exams'|'word'|'stats'|'errors', id: string, today: string, date: string, limit = 30, filter = '최근 7일'): Promise<Entry[]> {
+  if (view === 'exams') {
+    if (id) {
+      const row = await db.kv.get('entry:' + id)
+      return row && isExam(row.value) ? [row.value] : []
+    }
+    return (await db.kv.orderBy('examAt').reverse().limit(limit+1).toArray()).map(r=>r.value)
+  }
+  if (view === 'errors') {
+    if (filter === '전체' || filter === '반복 오답') return records()
+    return (await db.kv.where('entryDay').between(filter === '오늘' ? today : offset(today,-6),today,true,true)
+      .filter(row=>row.value.items.some((i:Attempt)=>i.ok===false)).toArray()).map(r=>r.value).sort((a,b)=>b.at-a.at)
+  }
+  const start = offset(today,-59)
+  const rows = view === 'word'
+    ? await db.kv.where('entryWords').equals(id).toArray()
+    : await db.kv.where('entryDay').between(start,today,true,true).toArray()
+  if (view === 'stats' && (date < start || date > today)) {
+    rows.push(...await db.kv.where('entryDay').equals(date).toArray())
+  }
+  return rows.map(r=>r.value).sort((a,b)=>b.at-a.at)
+}
+
 export async function single(item: Attempt, mode: 'flash' | 'choice' | 'writing', day: string) {
   const id = uuid()
   const value: Entry = { id, day, at: Date.now(), mode, title: '', elapsed: 0, items: [item] }

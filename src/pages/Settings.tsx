@@ -3,7 +3,6 @@ import type { Settings as SettingsT } from '../types'
 import { Download, FolderPlus, Trash2, Upload } from 'lucide-react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, deleteAllData, exportAll, importAll, saveSettings, useSettings } from '../db'
-import { useSync } from '../lib/sync'
 import SyncCard from '../components/SyncCard'
 import { seedSamples } from '../seed'
 import { Btn, Header, Seg, inputCls } from '../components/ui'
@@ -56,8 +55,7 @@ export default function Settings({ go }: { go: (r: Route) => void }) {
   }, [dirty])
   const file = useRef<HTMLInputElement>(null)
   const [msg, setMsg] = useState('')
-  const signedIn = !!useSync().session
-  const everywhere = signedIn ? ' 로그인한 모든 기기에서도 함께 바뀝니다.' : ''
+  const detailCount = () => db.kv.where('key').startsWith('entry:').count()
 
   const doExport = async () => {
     const data = await exportAll()
@@ -77,8 +75,9 @@ export default function Settings({ go }: { go: (r: Route) => void }) {
     if (!f) return
     try {
       const data = JSON.parse(await f.text())
-      const history = data?.version >= 3 ? '복습 일정과 학습 기록도 교체됩니다. 다른 기기의 상세 기록은 동기화 시 삭제되므로 먼저 백업하세요.' : '이전 형식의 백업이므로 복습 일정과 학습 기록은 유지됩니다.'
-      if (!confirm('단어장과 설정을 백업 파일 내용으로 교체합니다. ' + history + everywhere + ' 계속할까요?')) return
+      const history = data?.version >= 3 ? '복습 일정과 누계도 교체됩니다. ' +
+        `이 기기의 상세 기록과 답안 ${await detailCount()}건을 백업의 ${data.version === 4 ? data.entries?.length : 0}건으로 교체합니다. 다른 기기의 상세 기록은 최신 앱에서 유지됩니다. 모든 기기를 업데이트하고 먼저 백업하세요.` : '이전 형식의 백업이므로 복습 일정과 학습 기록은 유지됩니다.'
+      if (!confirm('단어장과 설정을 백업 파일 내용으로 교체합니다. ' + history + ' 동기화 시 단어장과 교체된 누계·일정은 다른 기기에도 반영됩니다.' + ' 계속할까요?')) return
       await importAll(data)
       setMsg('복원 완료')
     } catch (e: any) { setMsg('복원 실패: ' + e.message) }
@@ -162,7 +161,7 @@ export default function Settings({ go }: { go: (r: Route) => void }) {
               small
               danger
               onClick={async () => {
-                if (!confirm('정말 모든 데이터를 삭제할까요?' + (signedIn ? ' 로그인한 모든 기기에서도 삭제됩니다.' : ''))) return
+                if (!confirm(`상세 기록 ${await detailCount()}건과 답안을 포함해 모든 데이터를 삭제할까요? 동기화하면 다른 기기의 상세 기록도 삭제됩니다.`)) return
                 await deleteAllData()
                 setMsg('삭제했습니다.')
               }}
