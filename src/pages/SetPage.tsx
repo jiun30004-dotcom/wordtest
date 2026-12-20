@@ -153,6 +153,7 @@ export default function SetPage({ id, go, focus }: { id: ID; focus?: ID; go: (r:
                       </div>
                       <div className="mt-0.5 sm:mt-0 min-w-0 sm:self-stretch sm:border-l sm:border-black/[0.06] sm:pl-5">
                         <div className="text-[20px] leading-snug text-zinc-500 sm:text-zinc-600 break-words">{w.korean}</div>
+                        {!selecting && <button className="text-xs text-accent-brand py-1" onClick={() => go({ n: 'records', view: 'word', id: w.id })}>학습 이력 ›</button>}
                         {showEx && w.example && <Example w={w} className="hidden sm:block mt-1.5" />}
                       </div>
                     </div>

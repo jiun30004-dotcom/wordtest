@@ -5,7 +5,7 @@ import type { Word } from '../types'
 import { Mascot, type Pose } from './Mascot'
 
 /** 홈 위쪽: 연속 학습일 + 오늘의 목표 + 최근 7일 */
-export function StreakCard() {
+export function StreakCard({ onStats }: { onStats: () => void }) {
   const { today, streak, week } = useActivity()
   const goal = useSettings().dailyGoal
   const done = today >= goal
@@ -37,6 +37,7 @@ export function StreakCard() {
           ))}
         </div>
       </div>
+      <button className="mt-3 border-t pt-3 w-full text-sm font-semibold text-accent-brand text-left" onClick={onStats}>학습 통계 · 달력 · 복습 일정 ›</button>
     </div>
   )
 }

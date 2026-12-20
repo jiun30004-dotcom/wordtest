@@ -96,7 +96,7 @@ await sync()
 await swap(a)
 await sync()
 check('전체 초기화 전파', !Object.keys((await readHistory()).srs).length)
-await importAll(backup)
+await importAll({...backup,version:3,entries:undefined})
 check('v3 복원 및 진행 중 시험 정리', (await readHistory()).studied[id].n === 1 && !await db.kv.get('activeQuiz'))
 await importAll({ ...backup, version:2, history:undefined })
 check('v2 복원 시 학습 기록 유지', (await readHistory()).activity[dayKey()] === 3)
@@ -134,3 +134,63 @@ const saved = await swap()
 await sync()
 check('다른 기기에서 오늘의 오답 확인', !!(await readHistory()).studied[wid]?.wrongAt)
 await swap(saved)
+
+const { complete, saveDraft, records, retryIds, score, forecast, offset, writing } = await import('../src/lib/records')
+const { loadSession, startQuiz } = await import('../src/lib/quiz')
+Object.defineProperty(globalThis, 'localStorage', { value: { removeItem() {}, setItem() {} }, configurable: true })
+await importAll(backup)
+await startQuiz({wordIds:[id,id], title:'복습', mode:'sheet'})
+const draft = (await loadSession())!
+draft.strict = true
+draft.items[0].dir = 'f2k'
+draft.typed[0] = '과일'
+draft.rev[0] = true
+draft.res[0] = 'p'
+draft.res[1] = 'x'
+await saveDraft(draft)
+const resumed = (await loadSession())!
+check('임시저장 후 재개', resumed.typed[0] === '과일' && !(await records()).length)
+const shown = new Map([[id,word]])
+db.kv.hook('creating', fail)
+check('상세 저장 실패 감지',await rejects(()=>complete(resumed,shown)))
+db.kv.hook('creating').unsubscribe(fail)
+check('완료 실패 시 점수 롤백', (await db.words.get(id))!.wrongCount===0 && !(await loadSession())!.applied)
+await Promise.all([complete(resumed,shown),complete(resumed,shown)])
+await saveDraft(draft)
+const exams = await records()
+check('중복 완료 및 늦은 임시 저장 방지', exams.length===1 && (await loadSession())!.finished && (await db.words.get(id))!.wrongCount===1)
+const items = exams[0].items
+check('미채점 제외 및 엄격 부분 정답',items.length===1 && items[0].partial===true && !items[0].ok)
+check('오답 재시험 중복 제거', retryIds([...items,...items],shown).join()===id)
+await startQuiz({wordIds:[id], title:'관대', mode:'focus'})
+const next = (await loadSession())!
+next.rev[0]=true
+next.res[0]='p'
+next.strict=false
+await complete(next,shown)
+await writing(word)
+check('관대 부분 정답 포함 및 필기 분모 제외',score((await records()).flatMap(e=>e.items)).pct==='50%')
+const rating = await rate(id,false,false,{prompt:'apple',answer:'사과',picked:'배'})
+check('객관식 선택 답 저장',(await records()).some(e=>e.mode==='choice' && e.items[0].given==='배'))
+await undoRating(rating)
+check('평가 취소 시 상세 기록 삭제',(await records()).length===3)
+await db.words.update(id,{korean:'수정'})
+await db.words.delete(id)
+check('삭제 후 당시 정답 유지 및 재시험 제외',(await records()).find(e=>e.id===draft.id)!.items[0].answer==='사과' && !retryIds(items,new Map()).length)
+const archive = JSON.parse(JSON.stringify(await exportAll()))
+await deleteAllData()
+check('초기화 시 상세 삭제',!(await records()).length)
+await importAll(archive)
+check('v4 상세 복원',(await records()).length===3)
+check('잘못된 상세 거부',await rejects(()=>importAll({...archive,entries:[{...exams[0],items:[{}]}]})))
+db.words.hook('creating',fail)
+await rejects(()=>importAll(backup))
+db.words.hook('creating').unsubscribe(fail)
+check('복원 실패 시 상세 보존',(await records()).length===3)
+await importAll({...backup,version:2})
+check('구버전 복원 시 상세 유지',(await records()).length===3)
+check('자정 및 윤년 월말',dayKey(new Date(2024,1,29,23,59))==='2024-02-29' && offset('2024-02-29',1)==='2024-03-01' && offset('2027-01-01',-1)==='2026-12-31')
+const plan = forecast([word,{...word,id:'b'},{...word,id:'c',folderId:'x'},{...word,id:'d'}],{
+  [id]:{box:0,due:'2026-12-30'}, b:{box:0,due:'2026-12-31'}, c:{box:0,due:'2027-01-01'}, d:{box:0,due:'2027-01-06'}
+},[folderId],'2026-12-31')
+check('밀린 카드 분리 및 폴더별 7일 일정',plan.overdue===1 && [...plan.counts.values()].join()==='1,0,0,0,0,0,1')

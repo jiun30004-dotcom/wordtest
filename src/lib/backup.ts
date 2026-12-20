@@ -20,7 +20,7 @@ export function checkHistory(h: HistoryData) {
 }
 
 export function checkBackup(data: any) {
-  if (data?.app !== 'wordtest' || ![1, 2, 3].includes(data.version ?? 1) ||
+  if (data?.app !== 'wordtest' || ![1, 2, 3, 4].includes(data.version ?? 1) ||
     ![data.folders,data.sets,data.words].every(Array.isArray) || (data.settings != null && !map(data.settings))) {
     throw new Error('지원하지 않는 백업 파일 형식입니다.')
   }
@@ -39,7 +39,22 @@ export function checkBackup(data: any) {
       (settings.dailyGoal !== undefined && (!count(settings.dailyGoal) || !settings.dailyGoal))) {
     throw new Error('백업 설정이 올바르지 않습니다.')
   }
-  if (data.version === 3) checkHistory(data.history)
+  if (data.version >= 3) checkHistory(data.history)
+  if (data.version === 4) {
+    const ids = new Set<string>()
+    if (!Array.isArray(data.entries)) throw new Error('상세 기록이 없습니다.')
+    for (const e of data.entries as import('./records').Entry[]) {
+      if (!e || typeof e.id !== 'string' || !(validId(e.id) || /^\d+$/.test(e.id)) || ids.has(e.id) ||
+        !date(e.day) || !count(e.at) || !count(e.elapsed) || typeof e.title !== 'string' ||
+        !['flash','choice','writing','sheet','focus','tts'].includes(e.mode) || !Array.isArray(e.items) ||
+        e.items.some(i => !i || !validId(i.id) || ![i.prompt,i.answer,i.given].every(x => typeof x === 'string') ||
+          (i.partial !== undefined && typeof i.partial !== 'boolean') ||
+          (e.mode === 'writing' ? i.ok !== undefined : typeof i.ok !== 'boolean'))) {
+        throw new Error('상세 기록 형식이 올바르지 않습니다.')
+      }
+      ids.add(e.id)
+    }
+  }
 }
 
 export function checkLinks({ folders, sets, words }: {folders: Folder[]; sets: WSet[]; words: Word[]}) {

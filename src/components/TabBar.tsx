@@ -15,6 +15,7 @@ export const tabOf = (r: Route): TabId | null => {
   switch (r.n) {
     case 'home': return 'home'
     case 'folders': case 'folder': case 'set': return 'folders'
+    case 'records': return r.view === 'stats' ? 'home' : r.view === 'word' ? 'folders' : 'tests'
     case 'tests': return 'tests'
     case 'settings': return 'settings'
     default: return null

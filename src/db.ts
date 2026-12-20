@@ -127,6 +127,7 @@ export async function deleteAllData() {
   await db.transaction('rw', db.folders, db.sets, db.words, db.kv, async () => {
     await clearLibrary()
     await replaceHistory()
+    await db.kv.where('key').startsWith('entry:').delete()
   })
   notifyChange()
   localStorage.removeItem('inQuiz')
@@ -214,7 +215,7 @@ export async function migrateV1() {
 // ---- 백업 / 복원 ----
 export async function exportAll() {
   return db.transaction('r', db.folders, db.sets, db.words, db.kv, async () => ({
-    app: 'wordtest', version: 3, exportedAt: new Date().toISOString(),
+    app: 'wordtest', version: 4, entries: (await db.kv.where('key').startsWith('entry:').toArray()).map(r => r.value), exportedAt: new Date().toISOString(),
     folders: await db.folders.toArray(), sets: await db.sets.toArray(), words: await db.words.toArray(),
     settings: (await db.kv.get('settings'))?.value ?? null, history: await readHistory(),
   }))
@@ -227,7 +228,11 @@ export async function importAll(data: any) {
   checkLinks(conv)
   await db.transaction('rw', db.folders, db.sets, db.words, db.kv, async () => {
     await clearLibrary()
-    if (data.version === 3) await replaceHistory(data.history)
+    if (data.version >= 3) {
+      await replaceHistory(data.history)
+      await db.kv.where('key').startsWith('entry:').delete()
+      if (data.version === 4) await db.kv.bulkAdd(data.entries.map((value: import('./lib/records').Entry) => ({ key: 'entry:' + value.id, value })))
+    }
     const strip = <T extends { updatedAt?: number }>(x: T) => { const { updatedAt: _u, ...rest } = x; return rest as T }
     await db.folders.bulkAdd(conv.folders.map(strip))
     await db.sets.bulkAdd(conv.sets.map(strip))

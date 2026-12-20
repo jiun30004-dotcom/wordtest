@@ -56,7 +56,7 @@ export default function Home({ go }: { go: (r: Route) => void }) {
       />
       <div className="max-w-4xl mx-auto px-5 sm:px-6 py-6 sm:py-8 space-y-6">
         <Greeting onSettings={() => go({ n: 'settings' })} />
-        <StreakCard />
+        <StreakCard onStats={() => go({ n: 'records', view: 'stats' })} />
         <ResumeCard go={go} />
 
         {loadedWords?.length === 0 && (

@@ -12,6 +12,7 @@ const Quiz = lazy(() => import('./pages/Quiz'))
 const Study = lazy(() => import('./pages/Study'))
 const Drill = lazy(() => import('./pages/Drill'))
 const Result = lazy(() => import('./pages/Result'))
+const Records = lazy(() => import('./pages/Records'))
 const Tests = lazy(() => import('./pages/Tests'))
 const Settings = lazy(() => import('./pages/Settings'))
 
@@ -19,6 +20,7 @@ export type Route =
   | { n: 'home' }
   | { n: 'folders' }
   | { n: 'tests' }
+  | { n: 'records'; view: 'stats' | 'exams' | 'errors' | 'word'; id?: ID }
   | { n: 'folder'; id: ID }
   | { n: 'set'; id: ID; focus?: ID }
   | { n: 'quiz' }
@@ -45,6 +47,7 @@ export default function App() {
   const page = (() => {
     switch (route.n) {
       case 'folders': return <Library go={go} />
+      case 'records': return <Records route={route} go={go} />
       case 'tests': return <Tests go={go} />
       case 'folder': return <FolderPage id={route.id} go={go} />
       case 'set': return <SetPage focus={route.focus} id={route.id} go={go} />

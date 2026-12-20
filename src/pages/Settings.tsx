@@ -77,7 +77,7 @@ export default function Settings({ go }: { go: (r: Route) => void }) {
     if (!f) return
     try {
       const data = JSON.parse(await f.text())
-      const history = data?.version === 3 ? '복습 일정과 학습 기록도 교체됩니다.' : '이전 형식의 백업이므로 복습 일정과 학습 기록은 유지됩니다.'
+      const history = data?.version >= 3 ? '복습 일정과 학습 기록도 교체됩니다. 다른 기기의 상세 기록은 동기화 시 삭제되므로 먼저 백업하세요.' : '이전 형식의 백업이므로 복습 일정과 학습 기록은 유지됩니다.'
       if (!confirm('단어장과 설정을 백업 파일 내용으로 교체합니다. ' + history + everywhere + ' 계속할까요?')) return
       await importAll(data)
       setMsg('복원 완료')
@@ -138,7 +138,7 @@ export default function Settings({ go }: { go: (r: Route) => void }) {
         </div>
 
         <div className="rounded-2xl border border-black/[0.06] bg-white shadow-sm px-5 sm:px-6 divide-y divide-black/[0.05]">
-          <Row title="데이터 백업 / 복원" desc="폴더·세트·단어·별표·오답 기록·복습 일정·학습 기록·설정를 JSON 으로 저장합니다.">
+          <Row title="데이터 백업 / 복원" desc="폴더·세트·단어·별표·오답 기록·복습 일정·학습 기록·시험 답안·설정을 JSON으로 저장합니다. 상세 기록은 기기별로 보관됩니다.">
             <div className="flex flex-wrap gap-2">
               <Btn small onClick={doExport}>
                 <Download size={15} strokeWidth={1.5} />

@@ -1,4 +1,4 @@
-import { db, getSettings } from '../db'
+import { db, getSettings, uuid } from '../db'
 import type { ID, Direction, Mode, QuizItem, QuizSession, Word } from '../types'
 
 export function shuffleArr<T>(a: T[]): T[] {
@@ -43,7 +43,7 @@ export function promptAnswer(it: QuizItem, w: Word | undefined, mode: Mode) {
 export async function startQuiz(o: { wordIds: ID[]; title: string; mode: Mode; back?: QuizSession['back'] }) {
   const st = await getSettings()
   const s: QuizSession = {
-    id: crypto.randomUUID?.() ?? String(Date.now()),
+    id: uuid(),
     title: o.title,
     mode: o.mode,
     direction: st.direction,

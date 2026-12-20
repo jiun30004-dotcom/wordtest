@@ -1,0 +1,182 @@
+import { useState } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
+import type { Route } from '../App'
+import { Header } from '../components/ui'
+import { EmptyState } from '../components/Mascot'
+import { db, useSettings } from '../db'
+import { dayKey, useActivity, useSrs, useStudyLog } from '../lib/progress'
+import { forecast, isExam, offset, records, retryIds, score, type Entry } from '../lib/records'
+import { loadSession, startQuiz } from '../lib/quiz'
+import type { Word } from '../types'
+
+const labels = { sheet:'시험지', focus:'집중 쓰기', tts:'받아쓰기', writing:'필기', choice:'객관식', flash:'카드' }
+const titles = { exams:'시험 기록', errors:'오답노트', stats:'학습 통계', word:'단어별 학습 이력' }
+const card = 'bg-white rounded-2xl p-4 border border-black/5 shadow-sm space-y-2'
+const pill = (active: boolean) => 'rounded-xl px-3 py-2 text-sm font-medium ' + (active ? 'bg-accent-brand text-white' : 'bg-accent-soft text-accent-brand')
+const when = (at: number) => new Date(at).toLocaleString('ko-KR', { dateStyle:'short', timeStyle:'short' })
+const rowsOf = (entries: Entry[]) => entries.flatMap(e => e.items.map((item,index) => ({ e, item, index })))
+type Rows = ReturnType<typeof rowsOf>
+
+function Answers({ rows, live, selected, toggle }: {
+  rows: Rows; live: Map<string,Word>; selected?: string[]; toggle?: (id:string) => void
+}) {
+  const [limit, setLimit] = useState(30)
+  if (!rows.length) return <EmptyState>표시할 상세 기록이 없어요.</EmptyState>
+  return <div className="divide-y">
+    {rows.slice(0,limit).map(({e,item:i,index}) => <label key={e.id+':'+index} className="flex gap-3 py-3">
+      {toggle && <input type="checkbox" disabled={!live.has(i.id)} checked={selected?.includes(i.id)} onChange={() => toggle(i.id)} />}
+      <span className="min-w-0 flex-1">
+        <span className="block text-xs text-sub">{when(e.at)} · {labels[e.mode]} {e.title} {!live.has(i.id) && '· 삭제됨'}</span>
+        <strong>{i.prompt}</strong>
+        {i.ok !== undefined && <span className={i.ok ? 'text-accent-brand' : 'text-bad'}> · {i.partial && '부분 정답 → '}{i.ok ? '정답' : '오답'}</span>}
+        {i.given && <span className="block text-sm">내 답　{i.given}</span>}
+        <span className="block text-sm text-sub">정답　{i.answer || '기록 없음'}</span>
+      </span>
+    </label>)}
+    {rows.length > limit && <button className={pill(false)} onClick={() => setLimit(limit+30)}>더 보기</button>}
+  </div>
+}
+
+function Exam({ e, live, go }: { e: Entry; live: Map<string,Word>; go: (r:Route)=>void }) {
+  const {pct,correct,wrong} = score(e.items)
+  const ids = retryIds(e.items,live)
+  const seconds = Math.floor(e.elapsed/1000)
+  async function retry() {
+    const active = await loadSession()
+    if (active && !active.finished && !confirm('진행 중인 시험을 종료하고 오답 재시험을 시작할까요?')) return
+    await startQuiz({ wordIds:ids, title:e.title.split(' · ')[0]+' · 오답', mode:e.mode as 'sheet'|'focus'|'tts', back:{n:'tests'} })
+    go({n:'quiz'})
+  }
+  const [open,setOpen] = useState(false)
+  return <section className={card}>
+    <button className="w-full text-left" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <span className="block text-xs text-sub">{when(e.at)} · {labels[e.mode]}</span>
+      <strong className="block my-1">{e.title} {open ? '⌃' : '⌄'}</strong>
+      <span className="text-accent-brand font-bold">{pct}</span> · 정답 {correct} · 오답 {wrong}
+      <span className="block text-xs text-sub mt-1">경과 {Math.floor(seconds/60)}분 {seconds%60}초 (중단 포함)</span>
+    </button>
+    {open && <>
+      {!!ids.length && <button className={pill(true)} onClick={retry}>오답 {ids.length}개 재시험</button>}
+      <Answers rows={rowsOf([e])} live={live}/>
+    </>}
+  </section>
+}
+
+function Notebook({rows,live,go}:{rows:Rows;live:Map<string,Word>;go:(r:Route)=>void}) {
+  const [filter,setFilter] = useState('최근 7일')
+  const [selected,setSelected] = useState<string[]>([])
+  const errors = rows.filter(r => r.item.ok === false)
+  const counts = new Map<string,number>()
+  for (const {item} of errors) counts.set(item.id,(counts.get(item.id) ?? 0)+1)
+  const today = dayKey()
+  const start = offset(today,-6)
+  const visible = errors.filter(({e,item}) => filter === '전체' || (filter === '오늘' && e.day === today) ||
+    (filter === '최근 7일' && e.day >= start && e.day <= today) || (filter === '반복 오답' && counts.get(item.id)! >= 2))
+  const ids = retryIds(visible.map(r => r.item),live)
+  const picked = ids.filter(id => selected.includes(id))
+  return <section className={card}>
+    <div className="flex gap-1 flex-wrap">{['오늘','최근 7일','전체','반복 오답'].map(f =>
+      <button key={f} className={pill(filter===f)} onClick={() => {setFilter(f);setSelected([])}}>{f}</button>)}</div>
+    <p className="text-xs text-sub">오답 {visible.length}회 · 복습 가능 {ids.length}단어 {filter==='반복 오답' && '· 2회 이상'}</p>
+    {!!ids.length && <div className="flex gap-2 sticky top-16 bg-white py-2">
+      <button className={pill(false)} onClick={() => setSelected(picked.length===ids.length ? [] : ids)}>{picked.length===ids.length ? '전체 해제' : '전체 선택'}</button>
+      <button disabled={!picked.length} className={pill(true)+' disabled:opacity-40'} onClick={() => go({n:'drill',kind:'choice',ids:picked,title:'오답노트',back:{n:'tests'}})}>선택 복습 {picked.length}개</button>
+    </div>}
+    <Answers rows={visible} live={live} selected={selected} toggle={id => setSelected(selected.includes(id) ? selected.filter(x => x!==id) : [...selected,id])}/>
+  </section>
+}
+
+function Stats({entries,rows,live}:{entries:Entry[];rows:Rows;live:Map<string,Word>}) {
+  const {days,streak} = useActivity()
+  const log = useStudyLog()
+  const srs = useSrs()
+  const settings = useSettings()
+  const folders = useLiveQuery(() => db.folders.toArray(),[]) ?? []
+  const today = dayKey()
+  const [length,setLength] = useState(7)
+  const [date,setDate] = useState(today)
+  const range = Array.from({length},(_,i) => offset(today,1-length+i))
+  const period = rows.filter(r => r.e.day >= range[0] && r.e.day <= today)
+  const exams = entries.filter(isExam)
+  const trend = range.map(d => ({d,...score(exams.filter(e => e.day===d).flatMap(e=>e.items))})).filter(x=>x.pct!=='—')
+  const words = [...live.values()]
+  const {counts,overdue} = forecast(words,srs,settings.cardFolders,today)
+  const first = new Date(date.slice(0,7)+'-01T12:00:00')
+  const month = (delta:number) => dayKey(new Date(first.getFullYear(),first.getMonth()+delta,1))
+  const size = new Date(first.getFullYear(),first.getMonth()+1,0).getDate()
+  return <>
+    <section className={card}>
+      <div className="flex gap-2">{[7,30].map(n => <button key={n} className={pill(n===length)} onClick={()=>setLength(n)}>최근 {n}일</button>)}</div>
+      <p className="text-sm">전체 학습 <strong>{range.reduce((n,d)=>n+(days[d]??0),0)}회</strong> · 상세 기록 {period.length}회</p>
+      <p>고유 단어 <strong>{new Set(period.map(x=>x.item.id)).size}개</strong> · 정답률 <strong>{score(period.map(x=>x.item)).pct}</strong></p>
+      <p className="text-xs text-sub">고유 단어와 정답률은 상세 기록 기준이에요. 채점하지 않은 필기는 정답률에서 제외해요.</p>
+      <h3 className="font-semibold pt-2">시험 정답률 추이</h3>
+      {!trend.length && <p className="text-sm text-sub">이 기간에 채점된 시험이 없어요.</p>}
+      {trend.map(t=><div key={t.d} className="flex gap-3 text-xs items-center">{t.d.slice(5)}
+        <div className="flex-1 bg-accent-soft rounded-full"><div className="h-2 bg-accent-brand rounded-full" style={{width:t.pct}}/></div>{t.pct} ({t.correct}/{t.correct+t.wrong})</div>)}
+    </section>
+    <section className={card}>
+      <h3 className="font-semibold">복습 예정 · 홈에서 선택한 폴더</h3>
+      <p className="text-sm">밀린 카드 {overdue}장 · 오늘 기한 {counts.get(today)}장</p>
+      <div className="grid grid-cols-7 gap-1">{[...counts].map(([d,n])=><div key={d} className="bg-accent-soft text-center rounded-lg py-2">
+        <div className="text-[10px]">{d===today?'오늘':d.slice(5)}</div><strong>{n}</strong></div>)}</div>
+    </section>
+    <section className={card}>
+      <div className="flex justify-between items-center"><button aria-label="이전 달" className={pill(false)} onClick={()=>setDate(month(-1))}>‹</button>
+        <strong>{date.slice(0,7)} · {streak}일 연속</strong>
+        <button aria-label="다음 달" className={pill(false)} onClick={()=>setDate(month(1))}>›</button></div>
+      <div className="grid grid-cols-7 gap-1 text-center text-xs">
+        {[...'일월화수목금토'].map(d=><span key={d}>{d}</span>)}
+        {Array.from({length:size},(_,i)=>{
+          const d = offset(month(0),i)
+          return <button key={d} style={{gridColumnStart:i===0?first.getDay()+1:undefined}} onClick={()=>setDate(d)}
+            className={'rounded-lg py-1 '+(date===d?'bg-accent-brand text-white':days[d]?'bg-accent-soft text-accent-brand':'text-sub')}>
+            {i+1}<strong className="block">{days[d]||'·'}</strong></button>
+        })}
+      </div>
+      <p className="text-sm font-semibold">{date} · 학습 {days[date]??0}회</p>
+      <Answers key={date} rows={rows.filter(r=>r.e.day===date)} live={live}/>
+    </section>
+    <section className={card}>
+      <h3 className="font-semibold">폴더별 진도 · 누적 학습 단어</h3>
+      {!folders.length && <p>등록된 폴더가 없어요.</p>}
+      {folders.map(f=>{
+        const group = words.filter(w=>w.folderId===f.id)
+        const done = group.filter(w=>log[w.id!]?.n || w.correctCount || w.wrongCount).length
+        return <div key={f.id} className="text-sm">{f.name} · {done}/{group.length}개
+          <progress className="block w-full h-2 accent-violet-500" value={done} max={group.length||1}/></div>
+      })}
+    </section>
+  </>
+}
+
+export default function Records({route,go}:{route:Extract<Route,{n:'records'}>;go:(r:Route)=>void}) {
+  const entries = useLiveQuery(records,[])
+  const words = useLiveQuery(()=>db.words.toArray(),[])
+  const log = useStudyLog()
+  const srs = useSrs()
+  if (!entries || !words) return null
+  const live = new Map(words.map(w=>[w.id!,w]))
+  const {view,id=''} = route
+  const word = live.get(id)
+  const exams = entries.filter(isExam)
+  const rows = rowsOf(entries)
+  const first = entries.at(-1)?.day
+  const back = () => go(view==='stats'?{n:'home'}:view==='word'?(word?{n:'set',id:word.setId,focus:id}:{n:'folders'}):{n:'tests'})
+  return <>
+    <Header title={titles[view]} onBack={back}/>
+    <main className="max-w-xl mx-auto px-4 py-5 space-y-4 text-ink break-words">
+      <p className="text-xs leading-5 text-sub">{first ? first+'부터 상세 기록을 보관하고 있어요.' : '다음 학습부터 상세 기록이 쌓여요.'} 상세 기록은 이 기기와 JSON 백업에만 남아요. 전체 학습량과 일정에는 이전 기록과 동기화한 기록도 포함돼요.</p>
+      {view==='exams' && (exams.length ? exams.map(e=><Exam key={e.id} e={e} live={live} go={go}/>) : <EmptyState>완료한 시험이 없어요.</EmptyState>)}
+      {view==='errors' && <Notebook rows={rows} live={live} go={go}/>}
+      {view==='stats' && <Stats entries={entries} rows={rows} live={live}/>}
+      {view==='word' && word && <section className={card}>
+        <h2 className="text-xl font-bold">{word.foreign} · {word.korean}</h2>
+        <p>누적 정답률 {word.correctCount+word.wrongCount ? Math.round(100*word.correctCount/(word.correctCount+word.wrongCount))+'%' : '—'} · 정답 {word.correctCount} · 오답 {word.wrongCount}</p>
+        <p className="text-sm">마지막 공부　{log[id] ? when(log[id].at) : '기록 없음'}<br/>다음 복습　{srs[id]?.due ?? '미정'}</p>
+        <h3 className="font-semibold pt-2">최근 풀이</h3>
+        <Answers rows={rows.filter(r=>r.item.id===id)} live={live}/>
+      </section>}
+    </main>
+  </>
+}

@@ -1,3 +1,4 @@
+import { single } from './records'
 import { ensureHistory } from './history'
 import { db, notifyChange } from '../db'
 import { addActivity, dayKey, recordStudy, srsApply } from './progress'
@@ -16,7 +17,7 @@ async function snapshot(id: string, day: string) {
   }
 }
 
-export async function rate(id: string, ok: boolean, schedule: boolean) {
+export async function rate(id: string, ok: boolean, schedule: boolean, detail?: { prompt: string; answer: string; picked?: string }) {
   const day = dayKey()
   return db.transaction('rw', db.words, db.kv, async () => {
     // 첫 평가 전의 기존 로컬 기록도 취소할 수 있게 기기별 저장소를 초기화한다.
@@ -25,19 +26,23 @@ export async function rate(id: string, ok: boolean, schedule: boolean) {
     const key = ok ? 'correctCount' : 'wrongCount'
     await db.words.update(id, { [key]: before.counts[key] + 1 })
     await recordStudy(id, ok)
-    await addActivity(1)
+    await addActivity(1, day)
+    const word = (await db.words.get(id))!
+    const entry = await single({ id, ok, prompt: detail?.prompt ?? word.foreign, answer: detail?.answer ?? word.korean,
+      given: detail?.picked ?? (ok ? '알아요' : '헷갈려요') }, detail?.picked === undefined ? 'flash' : 'choice', day)
     if (schedule) await srsApply(id, ok)
     const after = await snapshot(id, day)
-    return { id, day, before, after }
+    return { id, day, entry, before, after }
   })
 }
 
 type Rating = Awaited<ReturnType<typeof rate>>
 
-export async function undoRating({ id, day, before, after }: Rating) {
+export async function undoRating({ id, day, entry, before, after }: Rating) {
   await db.transaction('rw', db.words, db.kv, async () => {
     const current = await snapshot(id, day)
     if (JSON.stringify(current) !== JSON.stringify(after)) throw new Error('학습 기록이 변경되어 취소할 수 없습니다.')
+    await db.kv.delete('entry:' + entry)
     await db.words.update(id, before.counts)
     const part = (await db.kv.get('localHistory'))!.value
     for (const key of ['activity', 'studied', 'srs'] as const) {

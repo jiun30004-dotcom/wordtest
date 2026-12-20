@@ -31,9 +31,8 @@ export const dayKey = (d = new Date()) =>
 type Days = Record<string, number>
 
 /** 오늘 공부한 단어 수를 더한다 (시험 결과 확인·학습 모드에서 쓴 카드) */
-export async function addActivity(n: number) {
+export async function addActivity(n: number, k = dayKey()) {
   if (n <= 0) return
-  const k = dayKey()
   await editHistory('activity', (local, total) => {
     for (const days of [local, total]) days[k] = (days[k] ?? 0) + n
   })

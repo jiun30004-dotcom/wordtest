@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, Eraser, Eye, LogOut, Pen, Star, Trash2, Undo2, Volume2, X } from 'lucide-react'
 import { db, saveSettings, useSettings } from '../db'
 import { shuffleArr } from '../lib/quiz'
-import { addActivity, recordStudy } from '../lib/progress'
+import { writing } from '../lib/records'
 import { speak } from '../lib/tts'
 import type { Back, ID, Stroke, Word } from '../types'
 import HandCanvas, { PEN_SIZES } from '../components/HandCanvas'
@@ -173,7 +173,7 @@ export default function Study({ go, ids, title, back }: { go: (r: Route) => void
             onChange={(st) => {
               if (!id) return
               setInk((m) => ({ ...m, [id]: st }))
-              if (st.some((x) => x.t === 'p') && !counted.current.has(id)) { counted.current.add(id); addActivity(1); recordStudy(id) }
+              if (st.some((x) => x.t === 'p') && !counted.current.has(id)) { counted.current.add(id); void writing(w).catch(() => { counted.current.delete(id); alert('필기 학습 기록을 저장하지 못했어요.') }) }
             }}
             tool={tool}
             size={PEN_SIZES[settings.penSize] * 1.5}

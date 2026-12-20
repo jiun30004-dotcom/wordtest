@@ -99,6 +99,7 @@ export async function syncHistory(client: SupabaseClient, uid: string) {
     if (!peersChanged && current.epoch === epoch && owner === uid) return
     await db.kv.put({ key: 'historyOwner', value: uid })
     if (current.epoch < epoch) {
+      await db.kv.where('key').startsWith('entry:').delete()
       current.epoch = epoch
       current.updated_at = Math.max(Date.now(), current.updated_at + 1)
       current.payload = empty()

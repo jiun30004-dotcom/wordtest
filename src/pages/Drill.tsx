@@ -68,11 +68,11 @@ export default function Drill({ go, kind, ids, title, back, cram }: { go: (r: Ro
 
   const [undo, setUndo] = useState<(() => Promise<void>) | null>(null)
   const busy = useRef(false)
-  const judge = async (ok: boolean) => {
+  const judge = async (ok: boolean, selected?: string) => {
     if (!w || !id || busy.current || picked !== null) return
     busy.current = true
     try {
-      const rating = await rate(id, ok, kind === 'flash' && !cram && !missed.includes(id) && !known.includes(id))
+      const rating = await rate(id, ok, kind === 'flash' && !cram && !missed.includes(id) && !known.includes(id), { prompt: front, answer, picked: selected })
       setUndo(flash ? () => async () => {
         if (busy.current) return
         busy.current = true
@@ -99,7 +99,7 @@ export default function Drill({ go, kind, ids, title, back, cram }: { go: (r: Ro
   const choose = (opt: string) => {
     if (picked !== null || busy.current || !w) return
     setPicked(opt)
-    void judge(opt === answer)
+    void judge(opt === answer, opt)
   }
 
   const restart = (only?: ID[]) => {

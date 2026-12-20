@@ -2,9 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Check, ChevronLeft, ChevronRight, Eraser, LogOut, Maximize2, Pen, Star, Triangle, Undo2, Volume2, X } from 'lucide-react'
 import { db, saveSettings, useSettings } from '../db'
 import { gradeTyping } from '../lib/grader'
-import { buildItems, dirFor, promptAnswer, shuffleArr, isWrong } from '../lib/quiz'
+import { buildItems, dirFor, promptAnswer, shuffleArr } from '../lib/quiz'
 import { speak } from '../lib/tts'
-import { addActivity, recordBatch, stageFor } from '../lib/progress'
+import { complete, saveDraft } from '../lib/records'
 import type { ID, Direction, InputKind, QuizSession, Res, Settings, Stroke, Word } from '../types'
 import HandCanvas, { PEN_SIZES } from '../components/HandCanvas'
 import { Btn, Seg, Toggle, isIPad, useSize, useViewportWide } from '../components/ui'
@@ -57,11 +57,11 @@ export default function Quiz({ go }: { go: (r: Route) => void }) {
   // 자동 임시저장 (사파리 새로고침 대비)
   useEffect(() => {
     if (!s) return
-    const t = setTimeout(() => db.kv.put({ key: 'activeQuiz', value: s }), 250)
+    const t = setTimeout(() => saveDraft(s), 250)
     return () => clearTimeout(t)
   }, [s])
   useEffect(() => {
-    const flush = () => sRef.current && db.kv.put({ key: 'activeQuiz', value: sRef.current })
+    const flush = () => sRef.current && saveDraft(sRef.current)
     window.addEventListener('pagehide', flush)
     document.addEventListener('visibilitychange', flush)
     return () => {
@@ -107,8 +107,10 @@ export default function Quiz({ go }: { go: (r: Route) => void }) {
         await db.words.update(id, { starred })
         setWords((m) => new Map(m).set(id, { ...w, starred }))
       },
-      askExit: () => {
+      askExit: async () => {
         if (!confirm('시험에서 나갈까요? 진행 상황은 임시저장됩니다.')) return
+        try { await saveDraft(s) }
+        catch { alert('임시 저장에 실패했어요. 다시 시도해 주세요.'); return }
         localStorage.removeItem('inQuiz')
         go(s.back ?? { n: 'home' })
       },
@@ -121,25 +123,11 @@ export default function Quiz({ go }: { go: (r: Route) => void }) {
           finishing.current = false
           return
         }
-        let grew = cur.grew ?? 0
-        if (!cur.applied) {
-          grew = 0
-          await db.transaction('rw', db.words, db.kv, async () => {
-            const graded = []
-            for (let i = 0; i < cur.items.length; i++) {
-              if (!cur.rev[i]) continue
-              const w = await db.words.get(cur.items[i].wordId)
-              if (!w) continue
-              const wrongNow = isWrong(cur, i)
-              graded.push({ id: w.id!, ok: !wrongNow })
-              const c = w.correctCount + (wrongNow ? 0 : 1), x = w.wrongCount + (wrongNow ? 1 : 0)
-              if (stageFor(c, x) > stageFor(w.correctCount, w.wrongCount)) grew++
-              await db.words.update(w.id!, { correctCount: c, wrongCount: x })
-            }
-            await recordBatch(graded)
-            await addActivity(graded.length)
-            await db.kv.put({ key: 'activeQuiz', value: { ...cur, finished: true, applied: true, grew } })
-          })
+        try { await complete(cur, words) }
+        catch {
+          finishing.current = false
+          alert('시험 결과를 저장하지 못했어요. 저장 공간과 진행 중인 시험을 확인해 주세요.')
+          return
         }
         localStorage.removeItem('inQuiz')
         go({ n: 'result' })

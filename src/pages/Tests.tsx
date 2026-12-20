@@ -32,6 +32,9 @@ export default function Tests({ go }: { go: (r: Route) => void }) {
     <>
       <Header title="시험" />
       <div className="max-w-4xl mx-auto px-5 sm:px-6 py-6 sm:py-8 space-y-6">
+        <div className="grid grid-cols-2 gap-3">
+          {(['exams', 'errors'] as const).map(view => <button key={view} className="bg-accent-soft rounded-2xl py-4 text-accent-brand font-semibold" onClick={() => go({ n: 'records', view })}>{view === 'exams' ? '시험 기록' : '오답노트'} ›</button>)}
+        </div>
         <ResumeCard go={go} />
         <Seg
           value={tab}
