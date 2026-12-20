@@ -41,7 +41,7 @@ export default function Tests({ go }: { go: (r: Route) => void }) {
         {all.length === 0 ? (
           <EmptyState pose="cards" className="py-12">단어가 없습니다. 단어장 탭에서 폴더를 만들고 단어를 추가하세요.</EmptyState>
         ) : (
-          <TestLauncher words={words} allLabel={tab === 'all' ? '전체 시험' : `${name} 전체 시험`} onRun={run} onStudy={study} onDrill={drill} />
+          <TestLauncher words={words} allLabel={tab === 'all' ? '전체 시험' : `${name} 전체 시험`} defaultLimit={30} onRun={run} onStudy={study} onDrill={drill} />
         )}
       </div>
     </>
