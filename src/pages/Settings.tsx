@@ -73,8 +73,13 @@ export default function Settings({ go }: { go: (r: Route) => void }) {
   }
   const doImport = async (f?: File) => {
     if (!f) return
-    if (!confirm('현재 데이터가 모두 백업 파일 내용으로 교체됩니다.' + everywhere + ' 계속할까요?')) return
-    try { await importAll(JSON.parse(await f.text())); setMsg('복원 완료') } catch (e: any) { setMsg('복원 실패: ' + e.message) }
+    try {
+      const data = JSON.parse(await f.text())
+      const history = data?.version === 3 ? '복습 일정과 학습 기록도 교체됩니다.' : '이전 형식의 백업이므로 복습 일정과 학습 기록은 유지됩니다.'
+      if (!confirm('단어장과 설정을 백업 파일 내용으로 교체합니다. ' + history + everywhere + ' 계속할까요?')) return
+      await importAll(data)
+      setMsg('복원 완료')
+    } catch (e: any) { setMsg('복원 실패: ' + e.message) }
   }
 
   return (
@@ -94,7 +99,7 @@ export default function Settings({ go }: { go: (r: Route) => void }) {
               onKeyDown={(e) => { if (e.key === 'Enter') doSave() }}
             />
           </Row>
-          <Row title="하루 목표" desc="하루에 공부할 단어 수. 시험에서 정답을 확인한 단어와 학습 모드에서 쓴 카드가 합산됩니다. (이 기기에만 저장)">
+          <Row title="하루 목표" desc="하루에 공부할 단어 수. 시험·필기·카드·객관식 학습량을 합산합니다. 목표는 기기별로 설정합니다.">
             <Seg value={String(st.dailyGoal)} onChange={(v) => set({ dailyGoal: Number(v) })} options={['10', '20', '30', '50'].map((v) => ({ v, label: `${v}단어` }))} />
           </Row>
           <Row title="채점 모드" desc="엄격: 복수 뜻 중 일부만 써도 오답 재시험에 포함 (기본). 관대: 부분 정답도 정답 처리. 다음 시험부터 적용됩니다.">
@@ -109,7 +114,7 @@ export default function Settings({ go }: { go: (r: Route) => void }) {
         </div>
 
         <div className="rounded-2xl border border-black/[0.06] bg-white shadow-sm px-5 sm:px-6 divide-y divide-black/[0.05]">
-          <Row title="데이터 백업 / 복원" desc="폴더·세트·단어·별표·오답 기록·설정 전체를 JSON 으로 저장합니다.">
+          <Row title="데이터 백업 / 복원" desc="폴더·세트·단어·별표·오답 기록·복습 일정·학습 기록·설정를 JSON 으로 저장합니다.">
             <div className="flex flex-wrap gap-2">
               <Btn small onClick={doExport}>
                 <Download size={15} strokeWidth={1.5} />

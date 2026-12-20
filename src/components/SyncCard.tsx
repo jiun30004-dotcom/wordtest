@@ -52,7 +52,7 @@ export default function SyncCard() {
       {s.session ? (
         <>
           <div className="text-sm text-sub mt-2 leading-relaxed">
-            <b className="font-medium text-ink">{s.session.user.email}</b> 계정으로 로그인했습니다. 같은 계정으로 로그인한 기기끼리 폴더·세트·단어·별표·오답 기록이 자동으로 맞춰집니다.
+            <b className="font-medium text-ink">{s.session.user.email}</b> 계정으로 로그인했습니다. 같은 계정으로 로그인한 기기끼리 폴더·세트·단어·별표·오답 기록·복습 일정·학습 기록이 자동으로 맞춰집니다.
           </div>
           <div className="text-sm mt-3 tabular-nums">
             {s.status === 'syncing' && <span className="text-sub">동기화 중…</span>}

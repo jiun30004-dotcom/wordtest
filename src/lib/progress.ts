@@ -1,3 +1,4 @@
+import { editHistory, type HistoryData } from './history'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db'
 import type { Word } from '../types'
@@ -23,7 +24,7 @@ export function stageCounts(words: Word[]): number[] {
   return c
 }
 
-/* ---------- 학습 기록 (이 기기에만 저장) ---------- */
+/* ---------- 학습 기록 ---------- */
 export const dayKey = (d = new Date()) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 
@@ -32,11 +33,9 @@ type Days = Record<string, number>
 /** 오늘 공부한 단어 수를 더한다 (시험 결과 확인·학습 모드에서 쓴 카드) */
 export async function addActivity(n: number) {
   if (n <= 0) return
-  await db.transaction('rw', db.kv, async () => {
-    const days: Days = { ...((await db.kv.get('activity'))?.value ?? {}) }
-    const k = dayKey()
-    days[k] = (days[k] ?? 0) + n
-    await db.kv.put({ key: 'activity', value: days })
+  const k = dayKey()
+  await editHistory('activity', (local, total) => {
+    for (const days of [local, total]) days[k] = (days[k] ?? 0) + n
   })
 }
 
@@ -49,32 +48,29 @@ export function streakOf(days: Days): number {
   return n
 }
 
-/** 단어별 학습 기록 (이 기기에만 저장): 몇 번 써 봤는지, 마지막으로 언제 했는지 */
-export type StudyLog = Record<string, { n: number; at: number }>
+/** 단어별 학습 기록: 몇 번 써 봤는지, 마지막으로 언제 했는지 */
+export type StudyLog = HistoryData['studied']
 export async function recordStudy(id: string) {
-  await db.transaction('rw', db.kv, async () => {
-    const log: StudyLog = { ...((await db.kv.get('studied'))?.value ?? {}) }
-    log[id] = { n: (log[id]?.n ?? 0) + 1, at: Date.now() }
-    await db.kv.put({ key: 'studied', value: log })
+  const at = Date.now()
+  await editHistory('studied', (local, total) => {
+    for (const log of [local, total]) log[id] = { n: (log[id]?.n ?? 0) + 1, at }
   })
 }
 
-/* ---------- 간격 반복 (카드 암기, 이 기기에만 저장) ---------- */
+/* ---------- 간격 반복 (카드 암기) ---------- */
 /** 박스 번호별 다음 복습까지의 일수. 알아요면 한 칸 올라가고, 헷갈려요면 처음(내일)으로 돌아간다 */
 export const SRS_DAYS = [1, 3, 7, 14, 30, 60] as const
 /** 하루에 새로 시작하는 카드 수 */
 export const SRS_NEW_PER_DAY = 10
 /** born: 처음 카드로 시작한 날 (하루 새 카드 수 계산용) */
-export type SrsMap = Record<string, { box: number; due: string; born?: string }>
+export type SrsMap = HistoryData['srs']
 
 const addDays = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return dayKey(d) }
 
 export async function srsApply(id: string, ok: boolean) {
-  await db.transaction('rw', db.kv, async () => {
-    const m: SrsMap = { ...((await db.kv.get('srs'))?.value ?? {}) }
+  await editHistory('srs', (local, m) => {
     const box = ok ? Math.min((m[id]?.box ?? -1) + 1, SRS_DAYS.length - 1) : 0
-    m[id] = { box, due: addDays(SRS_DAYS[box]), born: m[id]?.born ?? dayKey() }
-    await db.kv.put({ key: 'srs', value: m })
+    local[id] = m[id] = { box, due: addDays(SRS_DAYS[box]), born: m[id]?.born ?? dayKey(), at: Math.max(Date.now(), (m[id]?.at ?? 0) + 1) }
   })
 }
 export function useSrs(): SrsMap {

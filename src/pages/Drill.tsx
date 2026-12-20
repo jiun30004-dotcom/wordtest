@@ -1,3 +1,4 @@
+import { choices } from '../lib/choices'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Check, ChevronLeft, RotateCcw, Volume2, X } from 'lucide-react'
 import { db, useSettings } from '../db'
@@ -45,7 +46,7 @@ export default function Drill({ go, kind, ids, title, back, cram }: { go: (r: Ro
     (async () => {
       const ws = (await db.words.bulkGet(ids)).filter(Boolean) as Word[]
       setWords(new Map(ws.map((w) => [w.id!, w])))
-      if (kind === 'choice' && ws[0]) setPool(await db.words.where('lang').equals(ws[0].lang).toArray())
+      if (kind === 'choice' && ws[0]) setPool(await db.words.where('lang').anyOf([...new Set(ws.map((x) => x.lang))]).toArray())
       setLoaded(true)
     })()
     return () => window.clearTimeout(timer.current)
@@ -62,23 +63,9 @@ export default function Drill({ go, kind, ids, title, back, cram }: { go: (r: Ro
   const front = w ? (dir === 'f2k' ? w.foreign : w.korean) : ''
   const answer = w ? (dir === 'f2k' ? w.korean : w.foreign) : ''
 
-  // 객관식 보기: 정답 1 + 같은 언어의 다른 단어 3 (뜻·철자가 같은 건 제외)
-  const options = useMemo(() => {
-    if (kind !== 'choice' || !w) return []
-    const pick = (x: Word) => (dir === 'f2k' ? x.korean : x.foreign)
-    const correct = pick(w)
-    const seen = new Set([correct.trim().toLowerCase()])
-    const wrong: string[] = []
-    for (const x of shuffleArr(pool)) {
-      const t = pick(x)
-      const k = t.trim().toLowerCase()
-      if (seen.has(k)) continue
-      seen.add(k); wrong.push(t)
-      if (wrong.length === 3) break
-    }
-    return shuffleArr([correct, ...wrong])
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [kind, id, dir, pool])
+  const options = useMemo(() => kind === 'choice' && w ? choices(w, pool, dir, shuffleArr) : [], [kind, w, pool, dir])
+  const fallback = kind === 'choice' && options.length < 2
+  const flash = kind === 'flash' || fallback
 
   // 카드가 바뀔 때 외국어가 앞면이면 발음 자동 재생
   useEffect(() => {
@@ -96,7 +83,7 @@ export default function Drill({ go, kind, ids, title, back, cram }: { go: (r: Ro
     if (ok) { if (!missed.includes(id)) setKnown((k) => (k.includes(id) ? k : [...k, id])) }
     else {
       setMissed((m) => (m.includes(id) ? m : [...m, id]))
-      if (kind === 'flash') setQueue((q) => [...q, id]) // 헷갈린 카드는 맨 뒤에서 다시
+      if (flash) setQueue((q) => [...q, id]) // 헷갈린 카드는 맨 뒤에서 다시
     }
   }
   const knowIt = (ok: boolean) => { judge(ok); advance() }
@@ -182,11 +169,12 @@ export default function Drill({ go, kind, ids, title, back, cram }: { go: (r: Ro
     <div className="fixed inset-0 flex flex-col bg-[#F7F8FA] safe-t safe-b noselect">
       {header}
       <div className="shrink-0 bg-white px-4 py-2.5 border-b border-black/[0.06]">
-        <Seg small value={dir} onChange={setDir} options={[{ v: 'f2k', label: '외→한' }, { v: 'k2f', label: '한→외' }]} />
+        <Seg small value={dir} onChange={(next) => { if (picked === null) setDir(next) }} options={[{ v: 'f2k', label: '외→한' }, { v: 'k2f', label: '한→외' }]} />
       </div>
 
       <div className="flex-1 min-h-0 flex flex-col gap-4 p-4 sm:p-5 max-w-xl w-full mx-auto">
-        {kind === 'flash' ? (
+        {fallback && <p className="text-center text-sm text-sub">같은 언어의 보기가 부족해 이 문제는 카드로 연습해요.</p>}
+        {flash ? (
           <>
             <div
               role="button"

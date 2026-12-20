@@ -96,3 +96,23 @@ create policy own_rows on public.words for all to authenticated
 -- 로그인하지 않은 접근은 차단
 revoke all on public.folders, public.sets, public.words from anon;
 grant select, insert, update on public.folders, public.sets, public.words to authenticated;
+
+-- 기기별 학습 누계. epoch는 전체 복원/초기화 시에만 변경한다.
+create table if not exists public.learning_history (
+  id uuid not null,
+  user_id uuid not null default auth.uid() references auth.users on delete cascade,
+  epoch bigint not null default 0,
+  updated_at bigint not null,
+  payload jsonb not null,
+  server_at timestamptz not null default now(),
+  primary key (user_id, id)
+);
+alter table public.learning_history enable row level security;
+revoke all on public.learning_history from anon, authenticated;
+grant select, insert, update on public.learning_history to authenticated;
+drop policy if exists own_rows on public.learning_history;
+create policy own_rows on public.learning_history for all to authenticated
+  using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
+drop trigger if exists history_guard on public.learning_history;
+create trigger history_guard before insert or update on public.learning_history
+  for each row execute function public.sync_guard();

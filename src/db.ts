@@ -1,3 +1,5 @@
+import { readHistory, replaceHistory } from './lib/history'
+import { checkBackup, checkLinks } from './lib/backup'
 import Dexie, { type Table, type Transaction } from 'dexie'
 import { useLiveQuery } from 'dexie-react-hooks'
 import type { Folder, ID, KV, Outbox, Settings, SyncTable, WSet, Word } from './types'
@@ -41,6 +43,8 @@ export const remoteDeleting = new Set<ID>()
 const pending = new WeakMap<Transaction, Outbox[]>()
 let changeListener: (() => void) | null = null
 export const onLocalChange = (fn: (() => void) | null) => { changeListener = fn }
+
+export const notifyChange = () => changeListener?.()
 
 function queue(trans: Transaction, table: SyncTable, id: ID, deleted: 0 | 1, at: number) {
   let list = pending.get(trans)
@@ -110,13 +114,19 @@ export const WEAK_MIN = 2 // 취약 단어: 오답 2회 이상
 export const isWeak = (w: Word) => w.wrongCount >= WEAK_MIN
 
 /** 폴더·세트·단어 전체 삭제 (clear() 는 삭제 기록이 남지 않아 동기화되지 않으므로 쓰지 않음) */
-export async function deleteAllData() {
-  await db.transaction('rw', db.folders, db.sets, db.words, async () => {
-    await db.words.toCollection().delete()
-    await db.sets.toCollection().delete()
-    await db.folders.toCollection().delete()
-  })
+async function clearLibrary() {
+  await db.words.toCollection().delete()
+  await db.sets.toCollection().delete()
+  await db.folders.toCollection().delete()
   await db.kv.delete('activeQuiz')
+}
+
+export async function deleteAllData() {
+  await db.transaction('rw', db.folders, db.sets, db.words, db.kv, async () => {
+    await clearLibrary()
+    await replaceHistory()
+  })
+  notifyChange()
   localStorage.removeItem('inQuiz')
 }
 
@@ -201,27 +211,29 @@ export async function migrateV1() {
 
 // ---- 백업 / 복원 ----
 export async function exportAll() {
-  const [folders, sets, words, settings] = await Promise.all([
-    db.folders.toArray(), db.sets.toArray(), db.words.toArray(), db.kv.get('settings'),
-  ])
-  return {
-    app: 'wordtest', version: 2, exportedAt: new Date().toISOString(),
-    folders, sets, words, settings: settings?.value ?? null,
-  }
+  return db.transaction('r', db.folders, db.sets, db.words, db.kv, async () => ({
+    app: 'wordtest', version: 3, exportedAt: new Date().toISOString(),
+    folders: await db.folders.toArray(), sets: await db.sets.toArray(), words: await db.words.toArray(),
+    settings: (await db.kv.get('settings'))?.value ?? null, history: await readHistory(),
+  }))
 }
 
 /** 백업으로 전체 교체. 이전 버전(숫자 ID) 백업도 UUID 로 바꿔서 넣는다 */
 export async function importAll(data: any) {
-  if (!data || data.app !== 'wordtest' || !Array.isArray(data.words)) throw new Error('백업 파일 형식이 올바르지 않습니다.')
-  const conv = convertLegacy(data.folders ?? [], data.sets ?? [], data.words ?? [])
-  await deleteAllData()
+  checkBackup(data)
+  const conv = convertLegacy(data.folders, data.sets, data.words)
+  checkLinks(conv)
   await db.transaction('rw', db.folders, db.sets, db.words, db.kv, async () => {
+    await clearLibrary()
+    if (data.version === 3) await replaceHistory(data.history)
     const strip = <T extends { updatedAt?: number }>(x: T) => { const { updatedAt: _u, ...rest } = x; return rest as T }
     await db.folders.bulkAdd(conv.folders.map(strip))
     await db.sets.bulkAdd(conv.sets.map(strip))
     await db.words.bulkAdd(conv.words.map(strip))
-    if (data.settings) await db.kv.put({ key: 'settings', value: { ...DEFAULTS, ...data.settings, seeded: true } })
+    await db.kv.put({ key: 'settings', value: { ...DEFAULTS, ...data.settings, seeded: true } })
   })
+  notifyChange()
+  localStorage.removeItem('inQuiz')
 }
 
 export async function deleteSet(id: ID) {

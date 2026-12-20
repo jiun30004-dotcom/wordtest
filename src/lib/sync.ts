@@ -1,3 +1,4 @@
+import { syncHistory } from './history'
 import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js'
 import { useSyncExternalStore } from 'react'
 import { db, onLocalChange, REMOTE, remoteDeleting } from '../db'
@@ -226,6 +227,7 @@ export function syncNow(): Promise<void> {
         await rescan(uid)
         await pull(uid) // 받은 뒤 올려야 다른 기기의 최신 수정을 덮어쓰지 않는다 (서버도 오래된 수정은 거부)
         await push(uid)
+        await syncHistory(supabase, uid)
         set({ status: 'idle', lastSyncedAt: Date.now(), pending: await db.outbox.count() })
       } while (again)
     } catch (e: any) {
