@@ -63,13 +63,13 @@ export default function FolderPage({ id, go }: { id: ID; go: (r: Route) => void 
                 return (
                   <div
                     key={s.id}
-                    className={`group rounded-2xl border border-black/[0.06] bg-white shadow-sm ${compact ? 'pl-4 pr-2 py-2.5 gap-3' : 'px-5 py-4 gap-4'} flex items-center cursor-pointer transition-all duration-150 hover:bg-zinc-50/80 hover:border-black/[0.1] hover:shadow active:scale-[0.998]`}
+                    className={`group rounded-2xl border border-black/[0.06] bg-white shadow-sm ${compact ? 'pl-3 sm:pl-4 pr-1 sm:pr-2 py-2.5 gap-2 sm:gap-3' : 'px-5 py-4 gap-4'} flex items-center cursor-pointer transition-all duration-150 hover:bg-zinc-50/80 hover:border-black/[0.1] hover:shadow active:scale-[0.998]`}
                     onClick={() => go({ n: 'set', id: s.id! })}
                   >
                     <div className="min-w-0 flex-1">
                       <div className={`font-semibold tracking-tight text-ink truncate ${compact ? 'text-[15px]' : 'text-[17px]'}`}>{s.name}</div>
-                      <div className={`flex items-center gap-2.5 text-xs text-sub tabular-nums ${compact ? 'hidden' : 'mt-1'}`}>
-                        <span>단어 <b className="font-medium text-ink">{ws.length}</b></span>
+                      <div className={`flex items-center text-xs text-sub tabular-nums mt-1 ${compact ? 'gap-1.5 sm:hidden' : 'gap-2.5'}`}>
+                        <span>{!compact && '단어 '}<b className="font-medium text-ink">{ws.length}</b></span>
                         <span className="text-zinc-300">·</span>
                         <span className="inline-flex items-center gap-1">
                           <Star size={12} strokeWidth={1.5} className={starredCount > 0 ? 'text-amber-500 fill-amber-500' : 'text-zinc-300'} />
@@ -78,7 +78,7 @@ export default function FolderPage({ id, go }: { id: ID; go: (r: Route) => void 
                       </div>
                     </div>
                     {compact && (
-                      <div className="ml-auto flex items-center gap-2.5 text-xs text-sub tabular-nums shrink-0">
+                      <div className="ml-auto hidden sm:flex items-center gap-2.5 text-xs text-sub tabular-nums shrink-0">
                         <span>단어 <b className="font-medium text-ink">{ws.length}</b></span>
                         <span className="inline-flex items-center gap-1">
                           <Star size={12} strokeWidth={1.5} className={starredCount > 0 ? 'text-amber-500 fill-amber-500' : 'text-zinc-300'} />
@@ -240,7 +240,7 @@ export default function FolderPage({ id, go }: { id: ID; go: (r: Route) => void 
                         </div>
                       )}
                       {open && (
-                        <div className={compact ? 'grid grid-cols-1 lg:grid-cols-2 gap-2' : 'flex flex-col gap-3'}>
+                        <div className={compact ? 'grid grid-cols-2 gap-2' : 'flex flex-col gap-3'}>
                           {g.items.map(renderSet)}
                         </div>
                       )}
