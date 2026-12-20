@@ -1,3 +1,4 @@
+import { moveWords } from '../lib/wordTransfer'
 import { useRef, useState, useEffect } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Check, Pencil, Plus, Star, Trash2, Volume2 } from 'lucide-react'
@@ -5,8 +6,8 @@ import { useStudyLog, weakWord } from '../lib/progress'
 import { db, useSettings } from '../db'
 import { speak } from '../lib/tts'
 import { startQuiz } from '../lib/quiz'
-import type { ID, Mode, Word } from '../types'
-import { Btn, Header, Seg, Toggle, inputCls } from '../components/ui'
+import type { ID, Lang, Mode, Word } from '../types'
+import { Btn, Header, Modal, Seg, Toggle, inputCls } from '../components/ui'
 import { EmptyState } from '../components/Mascot'
 import TestLauncher from '../components/TestLauncher'
 import type { Route } from '../App'
@@ -31,7 +32,7 @@ export default function SetPage({ id, go, focus }: { id: ID; focus?: ID; go: (r:
   const [showEx, setShowExState] = useState(() => localStorage.getItem('showExamples') !== '0')
   const setShowEx = (v: boolean) => { localStorage.setItem('showExamples', v ? '1' : '0'); setShowExState(v) }
   const hasEx = words.some((w) => w.example)
-  // 여러 단어 선택 삭제
+  const [moving, setMoving] = useState<ID[] | null>(null)
   const [selecting, setSelecting] = useState(false)
   const [picked, setPicked] = useState<Set<ID>>(new Set())
   const exitSelect = () => { setSelecting(false); setPicked(new Set()) }
@@ -101,12 +102,15 @@ export default function SetPage({ id, go, focus }: { id: ID; focus?: ID; go: (r:
           </div>
         </div>
 
+        {moving && <MoveDialog source={id} lang={folder.lang} ids={moving}
+          close={() => setMoving(null)} done={() => { setMoving(null); exitSelect() }} />}
         {selecting && (
           <div className="flex flex-wrap items-center gap-2 rounded-xl bg-zinc-50 border border-black/[0.06] px-3 py-2">
             <span className="text-sm text-sub tabular-nums mr-auto">{pickedIds.length}개 선택</span>
             <Btn small ghost onClick={() => setPicked(pickedIds.length === list.length ? new Set() : new Set(list.map((w) => w.id!)))}>
               {pickedIds.length === list.length && list.length > 0 ? '선택 해제' : '전체 선택'}
             </Btn>
+            <Btn small primary disabled={!pickedIds.length} onClick={() => setMoving(pickedIds)}>선택 이동</Btn>
             <Btn
               small
               danger
@@ -154,6 +158,7 @@ export default function SetPage({ id, go, focus }: { id: ID; focus?: ID; go: (r:
                       <div className="mt-0.5 sm:mt-0 min-w-0 sm:self-stretch sm:border-l sm:border-black/[0.06] sm:pl-5">
                         <div className="text-[20px] leading-snug text-zinc-500 sm:text-zinc-600 break-words">{w.korean}</div>
                         {!selecting && <button className="text-xs text-accent-brand py-1" onClick={() => go({ n: 'records', view: 'word', id: w.id })}>학습 이력 ›</button>}
+                        {!selecting && <button className="text-xs text-accent-brand py-1 ml-4" onClick={() => setMoving([w.id!])}>이동</button>}
                         {showEx && w.example && <Example w={w} className="hidden sm:block mt-1.5" />}
                       </div>
                     </div>
@@ -269,5 +274,45 @@ function Example({ w, className = '' }: { w: Word; className?: string }) {
       <div className="text-zinc-600">{w.example}</div>
       {w.exampleKo && <div className="text-zinc-400 mt-0.5 break-keep">{w.exampleKo}</div>}
     </div>
+  )
+}
+
+function MoveDialog({ source, ids, lang, close, done }: {
+  source: ID; ids: ID[]; lang: Lang; close: () => void; done: () => void
+}) {
+  const [target, setTarget] = useState('')
+  const [busy, setBusy] = useState(false)
+  const options = useLiveQuery(async () => {
+    const folders = await db.folders.where('lang').equals(lang).toArray()
+    const names = new Map(folders.map(f => [f.id!, f.name]))
+    return (await db.sets.toArray()).filter(s => names.has(s.folderId) && s.id !== source)
+      .map(s => ({ id: s.id!, label: names.get(s.folderId) + ' › ' + s.name }))
+      .sort((a, b) => a.label.localeCompare(b.label, 'ko'))
+  }, [source, lang])
+  const move = async () => {
+    setBusy(true)
+    try {
+      const count = await moveWords(source, target, ids)
+      if (count < ids.length) alert(`${count}개 이동했습니다. 중복 ${ids.length - count}개는 원래 세트에 남겼습니다.`)
+      done()
+    } catch (error) {
+      alert(error instanceof Error ? error.message : '이동에 실패했습니다.')
+      setBusy(false)
+    }
+  }
+  return (
+    <Modal title={`단어 ${ids.length}개 이동`} onClose={() => { if (!busy) close() }}>
+      {options?.length === 0 ? <p>같은 언어의 다른 세트를 먼저 만들어 주세요.</p> : <>
+        <select aria-label="이동할 세트" className={inputCls} value={target} onChange={e => setTarget(e.target.value)}>
+          <option value="">이동할 세트 선택</option>
+          {options?.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
+        </select>
+        <p className="text-sm text-sub mt-3">별표와 학습 기록이 유지됩니다. 단어와 뜻이 겹치면 중복 단어는 원래 세트에 남습니다.</p>
+      </>}
+      <div className="flex justify-end gap-2 mt-5">
+        <Btn ghost disabled={busy} onClick={close}>취소</Btn>
+        <Btn primary disabled={busy || !options?.some(o => o.id === target)} onClick={move}>이동하기</Btn>
+      </div>
+    </Modal>
   )
 }

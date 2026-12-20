@@ -1,6 +1,6 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { registerSW } from 'virtual:pwa-register'
+import { startUpdates } from './lib/updates'
 import App from './App'
 import { ensureSeed } from './seed'
 import { migrateV1 } from './db'
@@ -8,7 +8,7 @@ import { startSync } from './lib/sync'
 import '@fontsource-variable/inter'
 import './index.css'
 
-registerSW({ immediate: true })
+startUpdates()
 // 사파리의 저장소 자동 정리 방지 요청
 navigator.storage?.persist?.()
 

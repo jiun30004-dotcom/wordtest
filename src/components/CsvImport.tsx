@@ -1,3 +1,5 @@
+import { useLiveQuery } from 'dexie-react-hooks'
+import { importWords, planImport } from '../lib/wordTransfer'
 import { useState } from 'react'
 import { db } from '../db'
 import { parseCsv, readCsvFile, type CsvRow } from '../lib/csv'
@@ -28,7 +30,13 @@ export default function CsvImport({ folders, presetFolderId, defaultLang, onClos
 
   // 파일마다 세트 하나 (unit 열이 있으면 그 값으로 나눔). 같은 이름 세트는 합침
   const ok = files.filter((f) => f.rows.length)
-  const rows = ok.flatMap((f) => f.rows.map((r) => ({ ...r, setName: r.unit || f.base })))
+  const [keep, setKeep] = useState(false)
+  const language = folders.find(f => f.id === target)?.lang ?? lang
+  const saved = useLiveQuery(async () => ({
+    target, words: target === 'new' ? [] : await db.words.where('folderId').equals(target).toArray(),
+  }), [target])
+  const input = ok.flatMap((f, file) => f.rows.map((r) => ({ ...r, file, setName: r.unit || f.base })))
+  const { accepted: rows, counts } = planImport(input, saved?.words ?? [], language, keep)
   const units = new Map<string, number>()
   rows.forEach((r) => units.set(r.setName, (units.get(r.setName) ?? 0) + 1))
   const exCount = rows.filter((r) => r.example).length
@@ -47,21 +55,9 @@ export default function CsvImport({ folders, presetFolderId, defaultLang, onClos
   const run = async () => {
     setBusy(true)
     try {
-    const now = Date.now()
-    let folderId: ID
-    let fl: Lang = lang
-    if (target === 'new') folderId = await db.folders.add({ name: newName.trim() || '가져온 단어', lang, createdAt: now })
-    else { folderId = target; fl = folders.find((f) => f.id === folderId)!.lang }
-    const setIds = new Map<string, ID>()
-    // 세트마다 createdAt 을 1ms 씩 다르게 → 등록순/최신순이 CSV 행 순서대로 안정적으로 정렬됨
-    let si = 0
-    for (const name of units.keys()) setIds.set(name, await db.sets.add({ folderId, name, createdAt: now + si++ }))
-    await db.words.bulkAdd(rows.map((r, k) => ({
-      setId: setIds.get(r.setName)!, folderId, lang: fl, foreign: r.foreign, korean: r.korean,
-      ...(r.example ? { example: r.example } : {}), ...(r.exampleKo ? { exampleKo: r.exampleKo } : {}),
-      starred: 0 as const, wrongCount: 0, correctCount: 0, createdAt: now + k,
-    })))
-    onDone(folderId)
+      const folderId = await importWords(input, target, newName, language, keep)
+      if (folderId) onDone(folderId)
+      else alert('모두 중복되어 추가할 단어가 없습니다.')
     } catch (e: any) {
       alert('가져오기에 실패했습니다: ' + (e?.message ?? e))
     } finally {
@@ -86,7 +82,7 @@ export default function CsvImport({ folders, presetFolderId, defaultLang, onClos
           {files.filter((f) => f.error).map((f) => <li key={f.name}>{f.name}: {f.error}</li>)}
         </ul>
       )}
-      {rows.length > 0 && (
+      {input.length > 0 && (
         <>
           <div className="rounded-xl bg-[#F1F3F5] p-3.5 text-sm text-ink mb-4">
             <div className="font-medium tabular-nums">
@@ -114,7 +110,13 @@ export default function CsvImport({ folders, presetFolderId, defaultLang, onClos
               <div className="mb-4"><Seg value={lang} onChange={setLang} options={[{ v: 'es', label: '스페인어(ES)' }, { v: 'en', label: '영어(EN)' }]} /></div>
             </>
           )}
-          <Btn primary className="w-full" disabled={busy} onClick={run}>가져오기</Btn>
+          <div className="mb-4 text-sm space-y-2">
+            <p>중복 · 기존 폴더 {counts.folder}개 · 파일 내부 {counts.within}개 · 파일 간 {counts.across}개</p>
+            <p className="text-xs text-sub">같은 언어에서 단어와 뜻이 같으면 예문이 달라도 중복입니다. 대소문자와 연속 공백은 구분하지 않습니다.</p>
+            <Seg value={keep ? 'all' : 'skip'} onChange={v => setKeep(v === 'all')}
+              options={[{ v: 'skip', label: '중복 건너뛰기' }, { v: 'all', label: '모두 가져오기' }]} />
+          </div>
+          <Btn primary className="w-full" disabled={busy || !rows.length || saved?.target !== target} onClick={run}>{rows.length}개 가져오기</Btn>
         </>
       )}
     </Modal>

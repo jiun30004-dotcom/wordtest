@@ -1,3 +1,4 @@
+import { UpdateCard } from '../components/UpdateCard'
 import { useEffect, useRef, useState } from 'react'
 import type { Settings as SettingsT } from '../types'
 import { Download, FolderPlus, Trash2, Upload } from 'lucide-react'
@@ -87,6 +88,7 @@ export default function Settings({ go }: { go: (r: Route) => void }) {
     <>
       <Header title="설정" />
       <div className="max-w-4xl mx-auto px-5 sm:px-6 py-6 sm:py-8 space-y-6">
+        <UpdateCard dirty={dirty} />
         <SyncCard />
 
         <div className="rounded-2xl border border-black/[0.06] bg-white shadow-sm px-5 sm:px-6 divide-y divide-black/[0.05]">

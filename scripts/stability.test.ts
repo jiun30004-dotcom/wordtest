@@ -246,3 +246,39 @@ await legacy.table('kv').add({key:'entry:'+draft.id,value:exams[0]})
 legacy.close()
 await db.open()
 check('기존 시험 색인 생성 및 답안 보존',(await viewRecords('word',id,dayKey(),dayKey()))[0]?.items[0].given==='과일')
+
+const { importWords, moveWords, planImport } = await import('../src/lib/wordTransfer')
+const apple = { file: 0, setName: 'A', unit: '', foreign: ' Apple ', korean: '사과' }
+const batch = [apple, apple, { ...apple, file: 1, setName: 'B' }, { ...apple, korean: '사과하다', file: 1 }]
+const csvPlan = planImport(batch, [es], 'en', false)
+check('파일 내·파일 간 중복 구분과 다른 뜻 유지', csvPlan.counts.within === 1 && csvPlan.counts.across === 1 && csvPlan.accepted.length === 2)
+check('다른 언어 유지', planImport([apple], [{...word,lang:'es'}], 'en', false).accepted.length === 1)
+check('폴더 중복 우선 집계와 모두 가져오기', planImport(batch,[word],'en',true).counts.folder === 3 && planImport(batch,[word],'en',true).accepted.length === 4)
+await db.words.clear()
+await db.folders.clear()
+await db.sets.clear()
+db.words.hook('creating',fail)
+check('CSV 저장 실패', await rejects(async () => { await importWords(batch,'new','test','en',false) }))
+db.words.hook('creating').unsubscribe(fail)
+check('CSV 실패 시 폴더와 세트 롤백', !(await db.folders.count()) && !(await db.sets.count()))
+const folderA = (await importWords(batch,'new','test','en',false))!
+check('중복만 있는 세트 제외', await db.sets.count() === 1 && await db.words.count() === 2)
+check('재등록 시 빈 세트 방지', !await importWords(batch,folderA,'test','en',false) && await db.sets.count() === 1)
+const folderB = (await importWords([apple],'new','dest','en',false))!
+await importWords([apple],'new','es','es',false)
+const destination = (await db.sets.where('folderId').equals(folderB).first())!.id!
+const source = (await db.sets.where('folderId').equals(folderA).first())!.id!
+const spanish = (await db.sets.filter(s=>s.folderId!==folderA && s.folderId!==folderB).first())!.id!
+await db.words.put({...word,folderId:folderA,setId:source,foreign:'pear',starred:1,correctCount:4,wrongCount:2})
+await srsApply(id,true)
+const schedule = (await readHistory()).srs[id]
+const selected = await db.words.where('setId').equals(source).primaryKeys()
+check('다른 언어 이동 거부',await rejects(async()=>{await moveWords(source,spanish,selected)}))
+check('삭제된 단어 포함 시 일괄 취소',await rejects(async()=>{await moveWords(source,destination,[id,'missing'])}))
+await db.outbox.clear()
+check('선택 이동 시 중복은 원본에 유지',await moveWords(source,destination,selected)===2 && await db.words.where('setId').equals(source).count()===1)
+const moved = (await db.words.get(id))!
+check('ID·별표·점수 유지와 폴더 갱신',moved.starred===1 && moved.correctCount===4 && moved.wrongCount===2 && moved.folderId===folderB && moved.setId===destination)
+check('복습 일정과 상세 답안 보존',JSON.stringify(schedule)===JSON.stringify((await readHistory()).srs[id]) && (await viewRecords('word',id,dayKey(),dayKey()))[0]?.items[0].given==='과일')
+check('동기화 대기열에 이동한 두 단어 갱신',await db.outbox.count()===2 && (await db.outbox.get('words:'+id))?.deleted===0)
+check('단일 이동',await moveWords(destination,source,[id])===1 && (await db.words.get(id))?.folderId===folderA)
