@@ -1,3 +1,4 @@
+import { LoadingState } from '../components/Feedback'
 import DrillSession from '../components/DrillSession'
 import { choices } from '../lib/choices'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -108,7 +109,7 @@ export default function Drill({ go, kind, ids, title, back, cram }: { go: (r: Ro
 
   const total = loaded ? new Set(list).size : ids.length
 
-  if (!loaded) return <div className="p-6 text-sub">불러오는 중…</div>
+  if (!loaded) return <LoadingState />
   return (
     <DrillSession
       title={title} word={w} front={front} answer={answer}

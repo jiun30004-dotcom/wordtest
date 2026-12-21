@@ -13,14 +13,16 @@ export function UpdateCard({ dirty }: { dirty: boolean }) {
     error: '확인에 실패했습니다. 인터넷 연결을 확인하고 다시 시도해 주세요.',
   }[state]
   return (
-    <div className="rounded-2xl bg-white shadow-sm p-5 flex flex-wrap items-center gap-3">
-      <div className="mr-auto text-sm">
-        써보카 · {standalone ? '홈 화면 앱' : '브라우저 탭'} · {import.meta.env.VITE_BUILD}
+    <div className="settings-version">
+      <img src="./voku/studying.png" width="64" height="64" alt=""/>
+      <div className="min-w-0 text-sm">
+        <h2 className="font-bold text-base">써보카 · {standalone ? '홈 화면 앱' : '브라우저 탭'}</h2>
+        <span className="text-xs text-accent-brand">빌드 <span className="inline-block">{import.meta.env.VITE_BUILD}</span></span>
         <p role="status" className="text-xs text-sub mt-1">{message}</p>
       </div>
       {state === 'ready'
-        ? <Btn small primary disabled={dirty} onClick={applyUpdate}>업데이트 후 새로고침</Btn>
-        : <Btn small disabled={['checking','applying','unsupported'].includes(state)} onClick={checkUpdate}>업데이트 확인</Btn>}
+        ? <Btn className="action primary" small primary disabled={dirty} onClick={applyUpdate}>업데이트 후 새로고침</Btn>
+        : <Btn className="action" small disabled={['checking','applying','unsupported'].includes(state)} onClick={checkUpdate}>업데이트 확인</Btn>}
     </div>
   )
 }

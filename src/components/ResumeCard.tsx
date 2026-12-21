@@ -1,3 +1,4 @@
+import { useActionDialog } from './ActionDialog'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Play } from 'lucide-react'
 import { Btn } from './ui'
@@ -6,10 +7,12 @@ import type { Route } from '../App'
 
 /** 풀던 시험 이어서 하기 카드 (홈·시험 탭 공용) */
 export default function ResumeCard({ go }: { go: (r: Route) => void }) {
+  const { open, dialog } = useActionDialog()
   const active = useLiveQuery(() => loadSession(), [])
   if (!active || active.finished) return null
   return (
       <div className="resume-card flex flex-wrap items-center gap-x-3.5 gap-y-3 rounded-2xl bg-accent-soft border border-accent-brand/20 p-4 sm:p-5">
+        {dialog}
         <div className="hidden sm:flex w-10 h-10 rounded-xl bg-white items-center justify-center text-accent shrink-0">
           <Play size={17} strokeWidth={1.5} />
         </div>
@@ -21,7 +24,10 @@ export default function ResumeCard({ go }: { go: (r: Route) => void }) {
           </div>
         </div>
         <div className="ml-auto flex items-center gap-1.5 shrink-0">
-          <Btn small ghost className="text-accent-ink/70" onClick={() => { if (confirm('풀던 시험 기록을 삭제할까요? 되돌릴 수 없습니다.')) clearSession() }}>삭제</Btn>
+          <Btn small ghost className="text-accent-ink/70" onClick={() => open({
+            kind: 'delete', title: '진행 중인 시험 삭제', description: `‘${active.title}’ 시험의 임시 답안을 삭제해요.`,
+            run: async () => { if ((await loadSession())?.id === active.id) await clearSession() },
+          })}>삭제</Btn>
           <Btn small primary onClick={() => { localStorage.setItem('inQuiz', '1'); go({ n: 'quiz' }) }}>이어서</Btn>
         </div>
       </div>

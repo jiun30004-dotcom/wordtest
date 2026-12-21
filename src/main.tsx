@@ -2,6 +2,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { startUpdates } from './lib/updates'
 import App from './App'
+import { PageBoundary } from './components/Feedback'
 import './seed' // 이전 백업의 샘플 단어 ID 매핑만 등록
 import { migrateV1 } from './db'
 import { startSync } from './lib/sync'
@@ -16,5 +17,5 @@ migrateV1()
   .catch((e) => console.error('데이터 이전 실패', e))
   .finally(() => {
   startSync()
-  createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>)
+  createRoot(document.getElementById('root')!).render(<StrictMode><PageBoundary><App /></PageBoundary></StrictMode>)
 })

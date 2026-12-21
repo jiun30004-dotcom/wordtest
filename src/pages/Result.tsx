@@ -1,3 +1,4 @@
+import { LoadingState } from '../components/Feedback'
 import { useEffect, useState } from 'react'
 import { ArrowLeft, Home as HomeIcon, RefreshCw, RotateCcw, Star } from 'lucide-react'
 import { db } from '../db'
@@ -20,7 +21,7 @@ export default function Result({ go }: { go: (r: Route) => void }) {
       setS(cur)
     })()
   }, [go])
-  if (!s) return null
+  if (!s) return <LoadingState />
 
   const done = s.items.map((it, i) => ({ it, i })).filter(({ i }) => s.rev[i])
   const wrong = done.filter(({ i }) => isWrong(s, i))

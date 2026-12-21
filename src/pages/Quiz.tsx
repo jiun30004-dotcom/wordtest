@@ -1,3 +1,4 @@
+import { LoadingState } from '../components/Feedback'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Check, ChevronLeft, ChevronRight, Eraser, LogOut, Maximize2, Pen, Star, Triangle, Undo2, Volume2, X } from 'lucide-react'
 import { db, saveSettings, useSettings } from '../db'
@@ -137,7 +138,7 @@ export default function Quiz({ go }: { go: (r: Route) => void }) {
     }
   }, [s, words, settings, tool, accept, patch, go])
 
-  if (!s || !q) return <div className="p-6 text-sub">불러오는 중…</div>
+  if (!s || !q) return <LoadingState />
 
   const doneCount = s.items.reduce((n, _, i) => n + (s.rev[i] ? 1 : 0), 0)
   const pct = (doneCount / s.items.length) * 100
@@ -545,17 +546,27 @@ function Focus({ q }: { q: Q }) {
   const last = i === N - 1
   const res = s.res[i]
   const tts = s.mode === 'tts'
+  const autoPlayed = useRef<number | null>(null)
+  const playOnce = (index: number) => {
+    if (!tts || !s.ttsAuto || autoPlayed.current === index) return
+    const word = q.words.get(s.items[index].wordId)
+    if (!word) return
+    autoPlayed.current = index
+    q.say(word)
+  }
 
   const next = () => {
     if (last) return q.finish()
     q.patch({ pos: i + 1 })
-    if (tts && s.ttsAuto) q.say(q.words.get(s.items[i + 1].wordId))
+    // iOS에서는 버튼을 누른 시점에 재생하고, 화면 전환 후 중복 호출을 막는다.
+    playOnce(i + 1)
   }
   const enter = () => (revealed ? next() : q.reveal([i]))
 
   // 첫 진입 시 자동 재생 시도 (iOS 는 제스처가 필요해 무시될 수 있음)
   useEffect(() => {
-    if (tts && s.ttsAuto && !s.rev[i]) q.say(w)
+    if (autoPlayed.current !== i) autoPlayed.current = null
+    if (!s.rev[i]) playOnce(i)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [i, tts])
 

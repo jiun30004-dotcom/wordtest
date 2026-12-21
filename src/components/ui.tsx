@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { type ReactNode, useLayoutEffect, useId, useEffect, useRef, useState } from 'react'
 import { ChevronLeft, X } from 'lucide-react'
 
 /** 마우스·터치로 누른 버튼은 포커스를 풀어 포커스 테두리와 Enter 키 중복 실행을 막음 */
@@ -77,38 +77,42 @@ export function Toggle({ on, onChange, label, shortLabel, small }: { on: boolean
 }
 
 export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null)
+  const heading = useId()
+  useLayoutEffect(() => {
+    const dialog = ref.current!
+    dialog.showModal()
+    dialog.querySelector<HTMLElement>('[data-initial-focus]')?.focus()
+    return () => dialog.close()
+  }, [])
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/25 backdrop-blur-[2px]" onClick={onClose}>
-      <div className="bg-white w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl border border-black/[0.06] shadow-xl p-6 max-h-[90dvh] overflow-auto safe-b" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center mb-5">
-          <h2 className="font-semibold text-lg tracking-tight text-ink">{title}</h2>
-          <button
-            className="ml-auto w-10 h-10 -mr-2 rounded-lg inline-flex items-center justify-center text-sub hover:text-ink hover:bg-black/[0.05] transition-colors"
-            onClick={onClose}
-            aria-label="닫기"
-          >
-            <X size={18} strokeWidth={1.5} />
-          </button>
-        </div>
-        {children}
+    <dialog ref={ref} aria-labelledby={heading} className="voku-modal"
+      onCancel={e => { e.preventDefault(); onClose() }}
+      onClick={e => { if (e.target === e.currentTarget) onClose() }}>
+      <div>
+        <header>
+          <h2 id={heading}>{title}</h2>
+          <button type="button" onClick={onClose} aria-label="닫기"><X size={19}/></button>
+        </header>
+        <div className="modal-body">{children}</div>
       </div>
-    </div>
+    </dialog>
   )
 }
 
 export function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label className="block mb-4">
-      <div className="text-xs font-medium text-sub mb-1.5">{label}</div>
+      <div className="text-sm font-semibold text-ink mb-2">{label}</div>
       {children}
     </label>
   )
 }
-export const inputCls = 'w-full h-11 rounded-xl border border-black/[0.08] px-3.5 bg-white text-ink placeholder:text-zinc-400 transition-all focus:border-accent-brand focus:ring-2 focus:ring-accent-brand/20'
+export const inputCls = 'voku-input w-full h-11 rounded-xl border border-black/[0.08] px-3.5 bg-white text-ink placeholder:text-zinc-400 transition-all focus:border-accent-brand focus:ring-2 focus:ring-accent-brand/20'
 
 export function Header({ title, onBack, right, sub, logo }: { title: string; onBack?: () => void; right?: ReactNode; sub?: ReactNode; logo?: ReactNode }) {
   return (
-    <div className="sticky top-0 z-20 bg-[#F7F8FA]/80 backdrop-blur-md border-b border-black/[0.05] safe-t">
+    <div className="sticky top-0 z-20 bg-[#FCFCFF]/80 backdrop-blur-md border-b border-black/[0.05] safe-t">
       <div className="max-w-4xl mx-auto flex items-center gap-2.5 px-5 sm:px-6 h-14 sm:h-16">
         {onBack && (
           <button

@@ -1,10 +1,26 @@
-const { chromium } = require('playwright')
-;(async () => {
-  const b = await chromium.launch(); const p = await b.newPage()
-  for (const [n, s] of [['icon-192.png',192],['icon-512.png',512],['apple-touch-icon.png',180]]) {
-    await p.setViewportSize({ width: s, height: s })
-    await p.setContent(`<body style="margin:0"><div style="width:${s}px;height:${s}px;background:#0a0a0a;color:#fff;display:flex;align-items:center;justify-content:center;font:700 ${s*0.42}px -apple-system,sans-serif">Aa</div></body>`)
-    await p.screenshot({ path: 'public/' + n })
+// macOS: node scripts/icons.cjs /path/to/Assets.xcassets/AppIcon.appiconset/AppIcon.png
+const { execFileSync } = require('node:child_process')
+const { join } = require('node:path')
+const { readFileSync, writeFileSync, mkdtempSync, rmSync } = require('node:fs')
+const { tmpdir } = require('node:os')
+
+const source = process.argv[2]
+if (!source) throw new Error('VOKU AppIcon.png 원본 경로를 지정하세요.')
+const info = execFileSync('sips', ['-g', 'pixelWidth', '-g', 'pixelHeight', '-g', 'hasAlpha', source], { encoding: 'utf8' })
+if (!info.includes('pixelWidth: 1024') || !info.includes('pixelHeight: 1024') || !info.includes('hasAlpha: no')) {
+  throw new Error('투명도가 없는 1024 × 1024 아이콘을 사용하세요.')
+}
+const out = join(__dirname, '..', 'public')
+const temp = mkdtempSync(join(tmpdir(), 'voku-icons-'))
+try {
+  for (const size of [180, 192, 512, 96]) {
+    const name = size === 180 ? 'apple-touch-icon.png' : `icon-${size}.png`
+    execFileSync('sips', ['-Z', String(size), '-s', 'format', 'png', source, '--out', join(temp, name)])
+    const png = readFileSync(join(temp, name))
+    if (size === 96) {
+      writeFileSync(join(out, 'favicon.svg'), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><image width="96" height="96" href="data:image/png;base64,${png.toString('base64')}"/></svg>\n`)
+    } else writeFileSync(join(out, name), png)
   }
-  await b.close()
-})()
+} finally {
+  rmSync(temp, { recursive: true })
+}

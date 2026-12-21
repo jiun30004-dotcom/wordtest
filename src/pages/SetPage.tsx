@@ -1,3 +1,5 @@
+import { ErrorNotice, LoadingState, EmptyState } from '../components/Feedback'
+import { useActionDialog } from '../components/ActionDialog'
 import { moveWords } from '../lib/wordTransfer'
 import { useRef, useState, useEffect } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
@@ -7,7 +9,7 @@ import { db, useSettings } from '../db'
 import { speak } from '../lib/tts'
 import { startQuiz } from '../lib/quiz'
 import type { ID, Lang, Mode, Word } from '../types'
-import { Btn, Header, Modal, Seg, Toggle, inputCls } from '../components/ui'
+import { Btn, Modal, Seg, Toggle, inputCls } from '../components/ui'
 import { FolderIcon, LangBadge, SearchField } from '../components/Voku'
 import TestLauncher from '../components/TestLauncher'
 import type { Route } from '../App'
@@ -15,9 +17,11 @@ import type { Route } from '../App'
 type Filter = 'all' | 'star' | 'weak'
 
 export default function SetPage({ id, go, focus }: { id: ID; focus?: ID; go: (r: Route) => void }) {
+  const { open, dialog } = useActionDialog()
   // 없으면 null (다른 기기에서 삭제된 경우), 불러오는 중이면 undefined
   const set = useLiveQuery(async () => (await db.sets.get(id)) ?? null, [id])
-  const words = useLiveQuery(() => db.words.where('setId').equals(id).sortBy('createdAt'), [id]) ?? []
+  const loadedWords = useLiveQuery(() => db.words.where('setId').equals(id).sortBy('createdAt'), [id])
+  const words = loadedWords ?? []
   const folder = useLiveQuery(() => (set ? db.folders.get(set.folderId) : undefined), [set])
   useEffect(() => { if (set === null) go({ n: 'folders' }) }, [set])
   const target = useRef<HTMLDivElement>(null)
@@ -39,7 +43,7 @@ export default function SetPage({ id, go, focus }: { id: ID; focus?: ID; go: (r:
   const exitSelect = () => { setSelecting(false); setPicked(new Set()) }
   const toggle = (wid: ID) => setPicked((p) => { const n = new Set(p); n.has(wid) ? n.delete(wid) : n.add(wid); return n })
 
-  if (!set || !folder) return <Header title="…" onBack={() => go({ n: 'folders' })} />
+  if (!set || !folder || !loadedWords) return <LoadingState />
 
   const term = query.trim().normalize().toLowerCase()
   const list = words.filter(w => {
@@ -59,6 +63,7 @@ export default function SetPage({ id, go, focus }: { id: ID; focus?: ID; go: (r:
 
   return (
     <>
+      {dialog}
       <main className="max-w-5xl mx-auto px-4 md:px-5 py-5 md:py-7">
         <header className="flex items-center gap-2 mb-5 md:mb-8">
           <button className="h-11 text-sub" aria-label="폴더로 돌아가기" onClick={() => go({ n: 'folder', id: folder.id! })}>
@@ -76,10 +81,8 @@ export default function SetPage({ id, go, focus }: { id: ID; focus?: ID; go: (r:
             small
             ghost
             title="세트 이름 바꾸기"
-            onClick={() => {
-              const n = prompt('세트 이름', set.name)
-              if (n?.trim()) db.sets.update(id, { name: n.trim() })
-            }}
+            onClick={() => open({ kind: 'name', title: '세트 이름 변경', initial: set.name,
+              run: name => db.sets.update(id, { name }) })}
           >
             <Pencil size={16} strokeWidth={1.5} />
             <span className="hidden sm:inline">이름</span>
@@ -124,11 +127,10 @@ export default function SetPage({ id, go, focus }: { id: ID; focus?: ID; go: (r:
                   small
                   danger
                   disabled={pickedIds.length === 0}
-                  onClick={async () => {
-                    if (!confirm(`선택한 단어 ${pickedIds.length}개를 삭제할까요? 되돌릴 수 없습니다.`)) return
-                    await db.words.bulkDelete(pickedIds)
-                    exitSelect()
-                  }}
+                  onClick={() => open({
+                    kind: 'delete', title: '선택 삭제', description: `선택한 단어 ${pickedIds.length}개를 삭제해요.`,
+                    run: async () => { await db.words.bulkDelete(pickedIds); exitSelect() },
+                  })}
                 >
                   <Trash2 size={14} strokeWidth={1.5} />
                   <span>선택 삭제</span>
@@ -205,10 +207,9 @@ export default function SetPage({ id, go, focus }: { id: ID; focus?: ID; go: (r:
                   )}
                 </div>
               ) : (
-                <div className="text-center py-4 text-sm text-sub">
-                  <img src="./voku/master.png" alt="" className="w-16 mx-auto mb-2" />
+                <EmptyState image={term || words.length ? 'thinking' : 'studying'}>
                   {term ? '검색 결과가 없어요' : words.length ? '조건에 맞는 단어가 없어요' : '첫 단어를 추가해 보세요'}
-                </div>
+                </EmptyState>
               )}
               <QuickAdd set={set} lang={folder.lang} />
             </div>
@@ -252,6 +253,7 @@ function WordActions({ word, onMove, onEdit }: { word: Word; onMove: () => void;
 }
 
 function EditRow({ w, onDone }: { w: Word; onDone: () => void }) {
+  const { open, dialog } = useActionDialog()
   const [f, setF] = useState(w.foreign)
   const [k, setK] = useState(w.korean)
   const save = async () => {
@@ -262,10 +264,14 @@ function EditRow({ w, onDone }: { w: Word; onDone: () => void }) {
     <div className="bg-zinc-50/70 p-3 sm:p-4 flex flex-col gap-3">
       <div className="grid sm:grid-cols-2 gap-2.5">
         <input className={inputCls} value={f} onChange={(e) => setF(e.target.value)} placeholder="단어" autoCapitalize="off" />
-        <input className={inputCls} value={k} onChange={(e) => setK(e.target.value)} placeholder="뜻" onKeyDown={(e) => e.key === 'Enter' && save()} />
+        <input className={inputCls} value={k} onChange={(e) => setK(e.target.value)} placeholder="뜻" onKeyDown={(e) => e.key === 'Enter' && !e.nativeEvent.isComposing && save()} />
       </div>
       <div className="flex items-center gap-2">
-        <Btn small ghost danger onClick={async () => { if (confirm('이 단어를 삭제할까요?')) { await db.words.delete(w.id!); onDone() } }}>
+        {dialog}
+        <Btn small ghost danger onClick={() => open({
+          kind: 'delete', title: '단어 삭제', description: `‘${w.foreign}’ 단어를 삭제해요.`,
+          run: async () => { await db.words.delete(w.id!); onDone() },
+        })}>
           <Trash2 size={14} strokeWidth={1.5} />
           <span>삭제</span>
         </Btn>
@@ -289,23 +295,23 @@ function QuickAdd({ set, lang }: { set: { id?: ID; folderId: ID }; lang: 'es' | 
     <div className="flex items-center gap-2">
       <input
         ref={fr}
-        className="flex-1 min-w-0 h-11 px-2 rounded-xl bg-surface text-[16px] placeholder:text-xs focus:ring-2 focus:ring-purple-300"
+        className="voku-input flex-1 h-11 px-2 rounded-xl placeholder:text-xs"
         placeholder="단어 빠른 추가"
         value={f}
         onChange={(e) => setF(e.target.value)}
         autoCapitalize="off"
         autoCorrect="off"
-        onKeyDown={(e) => e.key === 'Enter' && (e.currentTarget.parentElement?.querySelector<HTMLInputElement>('[data-k]')?.focus())}
+        onKeyDown={(e) => e.key === 'Enter' && !e.nativeEvent.isComposing && (e.currentTarget.parentElement?.querySelector<HTMLInputElement>('[data-k]')?.focus())}
       />
       <input
         data-k
-        className="flex-1 min-w-0 h-11 px-2 rounded-xl bg-surface text-[16px] placeholder:text-xs focus:ring-2 focus:ring-purple-300"
+        className="voku-input flex-1 h-11 px-2 rounded-xl placeholder:text-xs"
         placeholder="뜻"
         value={k}
         onChange={(e) => setK(e.target.value)}
-        onKeyDown={(e) => e.key === 'Enter' && add()}
+        onKeyDown={(e) => e.key === 'Enter' && !e.nativeEvent.isComposing && add()}
       />
-      <button className="action primary" onClick={add}>
+      <button disabled={!f.trim() || !k.trim()} className="action primary disabled:opacity-40" onClick={add}>
         <Plus size={15} strokeWidth={1.5} />
         <span>추가</span>
       </button>
@@ -325,6 +331,7 @@ function Example({ w, className = '' }: { w: Word; className?: string }) {
 function MoveDialog({ source, ids, lang, close, done }: {
   source: ID; ids: ID[]; lang: Lang; close: () => void; done: () => void
 }) {
+  const [error, setError] = useState('')
   const [target, setTarget] = useState('')
   const [busy, setBusy] = useState(false)
   const options = useLiveQuery(async () => {
@@ -341,13 +348,14 @@ function MoveDialog({ source, ids, lang, close, done }: {
       if (count < ids.length) alert(`${count}개 이동했습니다. 중복 ${ids.length - count}개는 원래 세트에 남겼습니다.`)
       done()
     } catch (error) {
-      alert(error instanceof Error ? error.message : '이동에 실패했습니다.')
+      setError(error instanceof Error ? error.message : '이동에 실패했습니다.')
       setBusy(false)
     }
   }
   return (
     <Modal title={`단어 ${ids.length}개 이동`} onClose={() => { if (!busy) close() }}>
-      {options?.length === 0 ? <p>같은 언어의 다른 세트를 먼저 만들어 주세요.</p> : <>
+      {error && <ErrorNotice>{error}</ErrorNotice>}
+      {!options ? <LoadingState /> : options.length === 0 ? <EmptyState>같은 언어의 다른 세트를 먼저 만들어 주세요.</EmptyState> : <>
         <select aria-label="이동할 세트" className={inputCls} value={target} onChange={e => setTarget(e.target.value)}>
           <option value="">이동할 세트 선택</option>
           {options?.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}

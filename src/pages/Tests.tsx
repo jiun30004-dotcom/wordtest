@@ -1,3 +1,4 @@
+import { LoadingState } from '../components/Feedback'
 import { useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ChevronRight, ClipboardList, NotebookPen } from 'lucide-react'
@@ -44,7 +45,7 @@ export default function Tests({ go }: { go: (r: Route) => void }) {
         <div><h1>시험</h1><p>단어 범위와 모드를 골라 시험을 시작하세요.</p></div>
       </header>
       <ResumeCard go={go} />
-      {loaded === undefined ? <p role="status" className="test-help">단어를 불러오는 중이에요.</p> : all.length === 0 ? (
+      {loaded === undefined ? <LoadingState /> : all.length === 0 ? (
         <section className="test-empty">
           <img src="./voku/thinking.png" alt="" />
           <h2>시험에 쓸 단어가 없어요</h2>

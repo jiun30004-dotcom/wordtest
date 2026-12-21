@@ -215,7 +215,8 @@ let running: Promise<void> | null = null
 let again = false
 export function syncNow(): Promise<void> {
   if (running) { again = true; return running }
-  running = (async () => {
+  // 오프라인이나 로그아웃 상태에서 즉시 반환해도 finally가 할당 이후에 실행돼야 한다.
+  running = Promise.resolve().then(async () => {
     try {
       do {
         again = false
@@ -236,7 +237,7 @@ export function syncNow(): Promise<void> {
     } finally {
       running = null
     }
-  })()
+  })
   return running
 }
 

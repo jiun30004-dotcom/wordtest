@@ -1,3 +1,4 @@
+import { LoadingState } from './components/Feedback'
 import type { Back, ID } from './types'
 import { lazy, Suspense, useCallback, useState } from 'react'
 import Home from './pages/Home'
@@ -47,7 +48,7 @@ export default function App() {
   const page = (() => {
     switch (route.n) {
       case 'folders': return <Library go={go} />
-      case 'records': return <Records route={route} go={go} />
+      case 'records': return <Records key={route.view + ":" + (route.id ?? "")} route={route} go={go} />
       case 'tests': return <Tests go={go} />
       case 'folder': return <FolderPage id={route.id} go={go} />
       case 'set': return <SetPage focus={route.focus} id={route.id} go={go} />
@@ -61,8 +62,8 @@ export default function App() {
   })()
   const tab = tabOf(route)
   return (
-    <Suspense fallback={null}>
-      {tab ? <div className={["home", "folders", "folder", "set", "tests"].includes(route.n) ? "voku" : undefined} style={{ paddingBottom: `calc(${TAB_H}px + env(safe-area-inset-bottom))` }}>{page}</div> : page}
+    <Suspense fallback={<div className="min-h-dvh grid place-items-center bg-[#FCFCFF]"><LoadingState /></div>}>
+      {tab ? <div className={["home", "folders", "folder", "set", "tests", "records", "settings"].includes(route.n) ? "voku" : undefined} style={{ paddingBottom: `calc(${TAB_H}px + env(safe-area-inset-bottom))` }}>{page}</div> : page}
       {tab && <TabBar active={tab} go={go} />}
     </Suspense>
   )

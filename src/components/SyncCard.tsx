@@ -1,3 +1,4 @@
+import { ErrorNotice } from './Feedback'
 import { useState } from 'react'
 import { Cloud, CloudOff, KeyRound, LogOut, RefreshCw } from 'lucide-react'
 import { sendCode, setPassword, signInWithPassword, signOut, syncConfigured, syncNow, useSync, verifyCode } from '../lib/sync'
@@ -43,18 +44,19 @@ export default function SyncCard() {
   }
 
   return (
-    <div className="rounded-2xl border border-black/[0.06] bg-white shadow-sm px-5 sm:px-6 py-5">
-      <div className="flex items-center gap-2 font-medium text-[17px] text-ink">
+    <div className="settings-card settings-sync pb-5">
+      <h2 className="flex items-center gap-2 border-b">
         {s.session ? <Cloud size={18} strokeWidth={1.75} className="text-accent" /> : <CloudOff size={18} strokeWidth={1.75} className="text-zinc-400" />}
         기기 간 동기화
-      </div>
+        <span className="ml-auto text-xs rounded-lg px-2 py-1 bg-accent-soft text-accent-brand">{s.session ? '로그인됨' : '로그인 전'}</span>
+      </h2>
 
       {s.session ? (
         <>
           <div className="text-sm text-sub mt-2 leading-relaxed">
-            <b className="font-medium text-ink">{s.session.user.email}</b> 계정으로 로그인했습니다. 같은 계정으로 로그인한 기기끼리 폴더·세트·단어·별표·오답 기록·복습 일정·학습 기록이 자동으로 맞춰집니다.
+            <b className="font-medium text-ink">{s.session.user.email}</b> 계정으로 로그인했습니다. 같은 계정의 기기끼리 단어장과 별표, 학습 누계와 복습 일정을 동기화해요. 상세 답안은 이 기기에만 남아요.
           </div>
-          <div className="text-sm mt-3 tabular-nums">
+          <div role="status" className="text-sm mt-3 tabular-nums bg-surface rounded-xl p-3">
             {s.status === 'syncing' && <span className="text-sub">동기화 중…</span>}
             {s.status === 'idle' && (
               <span className="text-sub">
@@ -82,7 +84,7 @@ export default function SyncCard() {
             </Btn>
           </div>
           {pwOpen && (
-            <form className="mt-4 max-w-sm" onSubmit={(e) => { e.preventDefault(); savePw() }}>
+            <form className="mt-4" onSubmit={(e) => { e.preventDefault(); savePw() }}>
               <div className="text-sm text-sub mb-2.5 leading-relaxed">
                 비밀번호를 정하면 홈 화면 앱이나 다른 기기에서 메일 없이 로그인할 수 있습니다. 이미 정했다면 새 비밀번호로 바뀝니다.
               </div>
@@ -108,11 +110,11 @@ export default function SyncCard() {
       ) : (
         <>
           <div className="text-sm text-sub mt-2 leading-relaxed">
-            이메일로 로그인하면 맥·아이패드·폰의 단어가 자동으로 맞춰집니다. 이 기기에 있는 단어는 로그인할 때 계정으로 합쳐집니다.
+            로그인하면 이 기기의 단어를 계정에 합치고 다른 기기와 자동으로 동기화해요.
           </div>
           {!byMail ? (
             <form
-              className="mt-3 max-w-sm"
+              className="mt-3"
               onSubmit={(e) => { e.preventDefault(); run(async () => { await signInWithPassword(email.trim(), pw); setPw('') }) }}
             >
               <input
@@ -132,7 +134,7 @@ export default function SyncCard() {
               onSubmit={(e) => { e.preventDefault(); if (email.trim()) run(async () => { await sendCode(email.trim()); setSent(true) }) }}
             >
               <input
-                type="email" required autoComplete="email" inputMode="email" placeholder="이메일 주소"
+                type="email" required autoComplete="email" inputMode="email" aria-label="이메일 주소" placeholder="이메일 주소"
                 value={email} onChange={(e) => setEmail(e.target.value)}
                 className={`${inputCls} flex-1 min-w-0 sm:min-w-[220px]`}
               />
@@ -165,8 +167,8 @@ export default function SyncCard() {
           )}
         </>
       )}
-      {!s.session && !err && s.linkError && <div className="text-sm text-bad mt-2.5">{s.linkError}</div>}
-      {err && <div className="text-sm text-bad mt-2.5">{err}</div>}
+      {!s.session && !err && s.linkError && <ErrorNotice>{s.linkError}</ErrorNotice>}
+      {err && <ErrorNotice>{err}</ErrorNotice>}
     </div>
   )
 }

@@ -6,8 +6,8 @@ html, body { height: 100%; }
 #root { min-height: 100%; }
 body {
   margin: 0;
-  background: #F7F8FA;
-  color: #18181B;
+  background: #FCFCFF;
+  color: #24232C;
   -webkit-tap-highlight-color: transparent;
   -webkit-text-size-adjust: 100%;
   -webkit-font-smoothing: antialiased;
@@ -23,7 +23,7 @@ button:focus, input:focus, textarea:focus, select:focus, [tabindex]:focus {
 }
 button:focus-visible, [tabindex]:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 2px #F7F8FA, 0 0 0 4px rgba(84, 104, 232, 0.45);
+  box-shadow: 0 0 0 2px #FCFCFF, 0 0 0 4px rgba(116, 81, 203, 0.45);
 }
 .safe-t { padding-top: env(safe-area-inset-top); }
 .safe-b { padding-bottom: env(safe-area-inset-bottom); }
@@ -278,3 +278,92 @@ canvas.ink { touch-action: none; display: block; width: 100%; height: 100%; }
   .study-layout { grid-template-columns:minmax(250px, 42%) minmax(0,1fr); }
   .study-layout .study-icon[aria-pressed] svg.lucide-shuffle { display:none; }
 }
+
+/* 기록 · 통계 */
+.record-page { max-width: 760px; margin:auto; overflow-wrap:anywhere; }
+.record-page > .safe-t { background:#FCFCFF; border-color:var(--line); }
+.record-card { background:white; border:1px solid var(--line); border-radius:20px; padding:16px; }
+.record-card + .record-card { margin-top:12px; }
+@media(min-width:768px) {
+  .record-card { padding:22px; }
+}
+@media(min-width:1024px) {
+  .record-page:has(.record-stats) { max-width:1080px; }
+  .record-stats { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; align-items:start; }
+  .record-stats .calendar { margin-top:0; }
+}
+.voku:has(> .record-page) { padding-top:0; }
+.record-selection { top:calc(56px + env(safe-area-inset-top)); }
+@media(min-width:640px) {
+  .record-selection { top:calc(64px + env(safe-area-inset-top)); }
+}
+@media(max-width:1023px) {
+  .record-stats .calendar { margin-top:12px; }
+}
+
+/* 설정 */
+.voku:has(> .settings-page) { padding-top:0; }
+.settings-page { max-width:1040px; margin:auto; overflow-wrap:anywhere; --tab-space:calc(56px + env(safe-area-inset-bottom)); }
+.settings-page > .safe-t { background:#FCFCFF; border-color:var(--line); }
+.settings-page > .safe-t > div { max-width:none; }
+.settings-version { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; gap:12px; background:var(--panel); border-radius:20px; padding:16px; }
+.settings-version button { grid-column:1/-1; }
+.settings-grid { display:grid; gap:16px; margin-top:16px; }
+.settings-grid > div { min-width:0; }
+.settings-card { padding:0 16px; background:white; border:1px solid var(--line); border-radius:20px; }
+.settings-card > h2 { font-size:18px; font-weight:750; padding:18px 0; }
+.settings-card label { cursor:pointer; font-size:14px; }
+.settings-card input[type=checkbox] { width:19px; height:19px; flex:none; accent-color:var(--purple); }
+.settings-page .segments button { min-height:40px; }
+.settings-page .segments [aria-pressed=true] { background:var(--purple); color:white; }
+.settings-save,.settings-notice { position:fixed; bottom:var(--tab-space); inset-inline:0; z-index:40; }
+.settings-save { background:white; border-top:1px solid var(--line); }
+.settings-page:has(.settings-save) main { padding-bottom:96px; }
+.settings-notice { margin:0 auto 12px; width:fit-content; max-width:85%; background:#24232C; color:white; border-radius:14px; padding:12px 16px; font-size:14px; pointer-events:none; }
+.settings-notice:has(+ .settings-save) { margin-bottom:82px; }
+@media(min-width:640px) {
+  .settings-version { grid-template-columns:auto minmax(0,1fr) auto; padding:18px 24px; }
+  .settings-version button { grid-column:auto; }
+  .settings-card { padding:0 22px; }
+}
+@media(min-width:768px) {
+  .settings-page { --tab-space:env(safe-area-inset-bottom); }
+  .settings-save,.settings-notice { left:86px; }
+}
+@media(min-width:960px) {
+  .settings-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+.settings-sync button { box-shadow:none; min-height:40px; white-space:normal; }
+.settings-sync button.bg-accent { background:var(--lemon); color:#24232C; border-color:transparent; }
+.settings-page .action { box-shadow:none; }
+.settings-page .action.text-bad { border-color:#F3D6DE; }
+.settings-page input:not([type=checkbox]) { font-size:16px; }
+
+/* 공통 대화상자 */
+html:has(.voku-modal[open]) { overflow:hidden; }
+.voku-modal {
+  width:min(100%,460px); max-width:100%; max-height:90dvh; margin:auto auto 0;
+  border:0; padding:0; border-radius:24px 24px 0 0; color:#24232C;
+  background:white; overflow-wrap:anywhere; overscroll-behavior:contain;
+}
+.voku-modal::backdrop { background:rgb(36 35 44 / 36%); }
+.voku-modal header { position:sticky; top:0; z-index:1; background:white; display:flex; align-items:center; justify-content:space-between; padding:14px 16px 12px 20px; border-bottom:1px solid var(--line); }
+.voku-modal h2 { font-size:19px; font-weight:750; }
+.voku-modal header button { display:grid; place-items:center; width:40px; height:40px; border-radius:50%; background:#F6F5FA; color:#736D82; flex:none; }
+.modal-body { padding:20px 20px calc(20px + env(safe-area-inset-bottom)); }
+.modal-body button { box-shadow:none; min-height:40px; }
+.modal-body button.bg-accent { color:#24232C; background:var(--lemon); border-color:transparent; font-weight:700; }
+@media(min-width:640px) {
+  .voku-modal { margin:auto; border-radius:24px; }
+  .modal-body { padding:24px; }
+}
+.voku label:has(.voku-input):focus-within { outline:none; }
+.voku .voku-input { background:#F8F7FC; border:1px solid var(--line); font-size:16px; min-width:0; }
+.voku .voku-input:focus { outline:2px solid var(--purple); outline-offset:-1px; background:white; box-shadow:none; }
+.voku .voku-input::placeholder { color:#80788F; }
+.voku-modal [aria-pressed=true] { background:var(--purple); color:white; }
+.voku .action.delete-action { background:#BD304A; border-color:transparent; color:white; }
+.voku-modal .segments button { min-height:40px; }
+.voku-modal .segments [aria-pressed=true] { color:white; }
+.voku-modal .modal-body [role=alert] { word-break:keep-all; overflow-wrap:anywhere; }
+.voku-modal .modal-body p { word-break:keep-all; }

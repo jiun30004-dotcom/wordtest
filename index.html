@@ -7,13 +7,37 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="써보카" />
-    <meta name="theme-color" content="#F7F8FA" />
+    <meta name="theme-color" content="#FCFCFF" />
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
-    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+    <style>
+      html, body { margin: 0; background: #FCFCFF; }
+      #launch {
+        position: fixed; inset: 0; display: grid; justify-items: center; align-content: center;
+        gap: 12px; color: #24232C; background: #FCFCFF;
+        font: 800 clamp(26px, 6vmin, 34px)/1.25 -apple-system, BlinkMacSystemFont, sans-serif;
+        letter-spacing: -.045em;
+      }
+      #launch img { width: clamp(112px, 34vmin, 188px); height: auto; }
+      #launch a { font-size: 15px; font-weight: 600; color: #7451CB; letter-spacing: normal; }
+    </style>
     <title>써보카</title>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div id="launch" role="status" aria-label="써보카를 여는 중">
+        <img src="./voku/start.png" alt="" width="512" height="512" fetchpriority="high" />
+        써보카
+        <a hidden href="./">다시 열기</a>
+      </div>
+    </div>
+    <script>
+      // 모듈을 받지 못한 경우에도 자동 새로고침 없이 사용자가 재시도할 수 있게 한다.
+      window.addEventListener('error', function (event) {
+        const retry = document.querySelector('#launch a')
+        if (retry && event.target instanceof HTMLScriptElement) retry.hidden = false
+      }, true)
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

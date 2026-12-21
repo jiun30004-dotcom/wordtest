@@ -1,3 +1,4 @@
+import { LoadingState } from '../components/Feedback'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, Eraser, Eye, Shuffle, Pen, Star, Trash2, Undo2, Volume2 } from 'lucide-react'
 import { db, saveSettings, useSettings } from '../db'
@@ -101,7 +102,7 @@ export default function Study({ go, ids, title, back }: { go: (r: Route) => void
 
   const pct = N ? ((i + 1) / N) * 100 : 0
 
-  if (!loaded) return <div role="status" className="p-6 text-sub">불러오는 중…</div>
+  if (!loaded) return <LoadingState />
   if (!w || done) return (
     <main className="voku study-screen safe-b grid place-items-center">
       <section className="text-center w-full max-w-sm p-6">

@@ -1,3 +1,4 @@
+import { ErrorNotice, LoadingState, EmptyState } from '../components/Feedback'
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ChevronRight, Plus, Star, Upload } from 'lucide-react'
@@ -6,7 +7,6 @@ import type { ID, Lang } from '../types'
 import { Btn, Field, Modal, Seg, inputCls } from '../components/ui'
 import { FolderIcon, LangBadge, SearchField } from '../components/Voku'
 import CsvImport from '../components/CsvImport'
-import { EmptyState } from '../components/Mascot'
 import type { Route } from '../App'
 
 type Tab = 'all' | Lang
@@ -17,7 +17,7 @@ export default function Library({ go }: { go: (r: Route) => void }) {
   const [tab, setTab] = useState<Tab>('all')
   const [creating, setCreating] = useState(false)
   const [csv, setCsv] = useState(false)
-  const folders = useLiveQuery(() => db.folders.toArray(), []) ?? []
+  const folders = useLiveQuery(() => db.folders.toArray(), [])
   const sets = useLiveQuery(() => db.sets.toArray(), []) ?? []
   // 단어 전체를 읽어 오지 않고, 색인으로 폴더별 개수만 센다
   const counts = useLiveQuery(async () => {
@@ -36,6 +36,7 @@ export default function Library({ go }: { go: (r: Route) => void }) {
     const pool = tab === 'all' ? db.words.toCollection() : db.words.where('lang').equals(tab)
     return pool.filter(w => [w.foreign, w.korean].some(s => s.normalize().toLowerCase().includes(term))).toArray()
   }, [term, tab])
+  if (!folders) return <LoadingState />
   const shown = folders.filter((f) => tab === 'all' || f.lang === tab)
   const stat = (id: ID) => {
     const c = counts[id] ?? { words: 0, stars: 0 }
@@ -81,11 +82,16 @@ export default function Library({ go }: { go: (r: Route) => void }) {
                 </div>
               ))}
             </div>
+            {results?.length === 0 && <EmptyState>
+              검색 결과가 없어요. 다른 단어나 뜻을 입력해 보세요.
+              <button className="action mx-auto mt-3" onClick={() => setQuery('')}>검색 지우기</button>
+            </EmptyState>}
             {results && results.length > limit && <button className="w-full py-4 text-accent-ink" onClick={() => setLimit(limit + 30)}>더 보기</button>}
           </section>
         ) : shown.length === 0 ? (
-          <EmptyState pose="cards" className="py-12">
-            폴더가 없습니다. 폴더를 만들거나 CSV를 업로드하세요.
+          <EmptyState image="mode_flashcards">
+            <strong className="block text-ink text-base mb-1">{tab === 'all' ? '아직 폴더가 없어요' : '이 언어의 폴더가 없어요'}</strong>
+            폴더를 만들거나 CSV 파일을 가져와 보세요.
           </EmptyState>
         ) : (
           <div className="grid border-t md:border-none md:gap-4 md:grid-cols-2 md:pt-2">
@@ -121,21 +127,24 @@ export default function Library({ go }: { go: (r: Route) => void }) {
 }
 
 function NewFolder({ defaultLang, onClose, onDone }: { defaultLang: Lang; onClose: () => void; onDone: (id: ID) => void }) {
+  const [error, setError] = useState('')
   const [name, setName] = useState('')
   const [lang, setLang] = useState<Lang>(defaultLang)
   const save = async () => {
     if (!name.trim()) return
-    onDone(await db.folders.add({ name: name.trim(), lang, createdAt: Date.now() }))
+    try { onDone(await db.folders.add({ name: name.trim(), lang, createdAt: Date.now() })) }
+    catch { setError('폴더를 만들지 못했어요. 다시 시도해 주세요.') }
   }
   return (
     <Modal title="폴더 만들기" onClose={onClose}>
+      {error && <ErrorNotice>{error}</ErrorNotice>}
       <Field label="폴더 이름 (교재·주제)">
-        <input autoFocus className={inputCls} value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && save()} />
+        <input data-initial-focus className={inputCls} value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && !e.nativeEvent.isComposing && save()} />
       </Field>
       <div className="mb-5">
-        <Seg value={lang} onChange={setLang} options={[{ v: 'es', label: '스페인어(ES)' }, { v: 'en', label: '영어(EN)' }]} />
+        <Seg className="segments" value={lang} onChange={setLang} options={[{ v: 'es', label: '스페인어(ES)' }, { v: 'en', label: '영어(EN)' }]} />
       </div>
-      <Btn primary className="w-full" onClick={save}>만들기</Btn>
+      <Btn primary disabled={!name.trim()} className="w-full" onClick={save}>만들기</Btn>
     </Modal>
   )
 }

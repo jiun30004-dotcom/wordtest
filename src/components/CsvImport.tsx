@@ -1,3 +1,4 @@
+import { ErrorNotice } from './Feedback'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { importWords, planImport } from '../lib/wordTransfer'
 import { useState } from 'react'
@@ -22,6 +23,7 @@ import { Btn, Field, Modal, Seg, inputCls } from './ui'
 export default function CsvImport({ folders, presetFolderId, defaultLang, onClose, onDone }: {
   folders: Folder[]; presetFolderId?: ID; defaultLang: Lang; onClose: () => void; onDone: (folderId: ID) => void
 }) {
+  const [error, setError] = useState('')
   const [files, setFiles] = useState<FileResult[]>([])
   const [target, setTarget] = useState<string>(presetFolderId ? String(presetFolderId) : 'new')
   const [newName, setNewName] = useState('')
@@ -43,11 +45,18 @@ export default function CsvImport({ folders, presetFolderId, defaultLang, onClos
 
   const pick = async (list: FileList | null) => {
     if (!list?.length) return
+    setError('')
+    setFiles([])
+    setBusy(true)
     const res = await Promise.all([...list].map(async (f): Promise<FileResult> => {
-      const { rows, error } = parseCsv(await readCsvFile(f))
+      let text: string
+      try { text = await readCsvFile(f) }
+      catch { return { name: f.name, base: f.name, rows: [], error: '파일을 읽지 못했어요.' } }
+      const { rows, error } = parseCsv(text)
       return { name: f.name, base: f.name.replace(/\.[^.]+$/, '') || '가져온 단어', rows, error }
     }))
     res.sort((a, b) => a.name.localeCompare(b.name, 'ko', { numeric: true }))
+    setBusy(false)
     setFiles(res)
     if (!newName) setNewName(defaultFolderName(res.map((f) => f.base)))
   }
@@ -57,34 +66,34 @@ export default function CsvImport({ folders, presetFolderId, defaultLang, onClos
     try {
       const folderId = await importWords(input, target, newName, language, keep)
       if (folderId) onDone(folderId)
-      else alert('모두 중복되어 추가할 단어가 없습니다.')
+      else setError('모두 중복되어 추가할 단어가 없습니다.')
     } catch (e: any) {
-      alert('가져오기에 실패했습니다: ' + (e?.message ?? e))
+      setError('가져오기에 실패했습니다: ' + (e?.message ?? e))
     } finally {
       setBusy(false)
     }
   }
 
   return (
-    <Modal title="CSV 업로드" onClose={onClose}>
+    <Modal title="CSV 업로드" onClose={() => { if (!busy) onClose() }}>
       <p className="text-xs text-sub mb-4 leading-relaxed">
         여러 파일을 한 번에 고르면 파일마다 세트가 하나씩 만들어집니다. 필수 컬럼 <b className="text-ink font-medium">foreign</b>(외국어), <b className="text-ink font-medium">korean</b>(뜻). 선택 컬럼 <b className="text-ink font-medium">unit</b>(세트명)이 있으면 여러 세트로 자동 분할되고, <b className="text-ink font-medium">example</b>(예문)·<b className="text-ink font-medium">example_ko</b>(예문 해석)는 단어와 함께 저장됩니다. 헤더 없이 <i>단어, 뜻, 예문, 예문 해석</i> 순서여도 됩니다.
       </p>
-      <input
-        type="file"
-        accept=".csv,.tsv,.txt,text/csv"
-        multiple
-        onChange={(e) => pick(e.target.files)}
-        className="block w-full text-sm text-sub mb-4 file:mr-3 file:h-10 file:px-4 file:rounded-xl file:border file:border-black/[0.08] file:bg-white file:text-ink file:font-medium file:shadow-sm hover:file:bg-zinc-50 file:transition-colors file:cursor-pointer"
-      />
+      <label className="action cursor-pointer mb-3">
+        <input type="file" className="sr-only" accept=".csv,.tsv,.txt,text/csv"
+          multiple disabled={busy} aria-label="CSV 파일 선택"
+          onChange={e => { void pick(e.target.files); e.target.value = '' }} />
+        {busy ? '처리 중…' : files.length ? '파일 다시 선택' : 'CSV 파일 선택'}
+      </label>
+      {!!ok.length && <p className="text-xs text-sub mb-3">{ok.map(f => f.name).join(', ')}</p>}
       {files.some((f) => f.error) && (
-        <ul className="text-bad text-sm mb-3 space-y-0.5">
+        <ErrorNotice><ul>
           {files.filter((f) => f.error).map((f) => <li key={f.name}>{f.name}: {f.error}</li>)}
-        </ul>
+        </ul></ErrorNotice>
       )}
       {input.length > 0 && (
         <>
-          <div className="rounded-xl bg-[#F1F3F5] p-3.5 text-sm text-ink mb-4">
+          <div className="rounded-xl bg-surface p-3.5 text-sm text-ink mb-4">
             <div className="font-medium tabular-nums">
               {ok.length > 1 && `파일 ${ok.length}개 · `}단어 {rows.length}개 · 세트 {units.size}개{exCount > 0 && ` · 예문 ${exCount}개`}
             </div>
@@ -107,15 +116,16 @@ export default function CsvImport({ folders, presetFolderId, defaultLang, onClos
           {target === 'new' && (
             <>
               <Field label="새 폴더 이름"><input className={inputCls} value={newName} onChange={(e) => setNewName(e.target.value)} /></Field>
-              <div className="mb-4"><Seg value={lang} onChange={setLang} options={[{ v: 'es', label: '스페인어(ES)' }, { v: 'en', label: '영어(EN)' }]} /></div>
+              <div className="mb-4"><Seg className="segments" value={lang} onChange={setLang} options={[{ v: 'es', label: '스페인어(ES)' }, { v: 'en', label: '영어(EN)' }]} /></div>
             </>
           )}
           <div className="mb-4 text-sm space-y-2">
             <p>중복 · 기존 폴더 {counts.folder}개 · 파일 내부 {counts.within}개 · 파일 간 {counts.across}개</p>
             <p className="text-xs text-sub">같은 언어에서 단어와 뜻이 같으면 예문이 달라도 중복입니다. 대소문자와 연속 공백은 구분하지 않습니다.</p>
-            <Seg value={keep ? 'all' : 'skip'} onChange={v => setKeep(v === 'all')}
+            <Seg className="segments" value={keep ? 'all' : 'skip'} onChange={v => setKeep(v === 'all')}
               options={[{ v: 'skip', label: '중복 건너뛰기' }, { v: 'all', label: '모두 가져오기' }]} />
           </div>
+          {error && <ErrorNotice>{error}</ErrorNotice>}
           <Btn primary className="w-full" disabled={busy || !rows.length || saved?.target !== target} onClick={run}>{rows.length}개 가져오기</Btn>
         </>
       )}

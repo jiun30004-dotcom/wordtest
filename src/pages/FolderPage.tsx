@@ -1,20 +1,23 @@
+import { ErrorNotice, LoadingState, EmptyState } from '../components/Feedback'
+import { useActionDialog } from '../components/ActionDialog'
 import { useState, useEffect } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ChevronDown, ChevronsDownUp, ChevronsUpDown, ChevronLeft, Ellipsis, Pencil, Plus, Star, Trash2, Upload } from 'lucide-react'
 import { db, deleteFolder, deleteSet, saveSettings, useSettings } from '../db'
 import { startQuiz } from '../lib/quiz'
 import type { ID, Mode } from '../types'
-import { Btn, Field, Header, Modal, Seg, inputCls } from '../components/ui'
-import { EmptyState } from '../components/Mascot'
+import { Btn, Field, Modal, Seg, inputCls } from '../components/ui'
 import { FolderIcon, SearchField } from '../components/Voku'
 import TestLauncher from '../components/TestLauncher'
 import CsvImport from '../components/CsvImport'
 import type { Route } from '../App'
 
 export default function FolderPage({ id, go }: { id: ID; go: (r: Route) => void }) {
+  const { open, dialog } = useActionDialog()
   // 없으면 null (다른 기기에서 삭제된 경우), 불러오는 중이면 undefined
   const folder = useLiveQuery(async () => (await db.folders.get(id)) ?? null, [id])
-  const rawSets = useLiveQuery(() => db.sets.where('folderId').equals(id).toArray(), [id]) ?? []
+  const loadedSets = useLiveQuery(() => db.sets.where('folderId').equals(id).toArray(), [id])
+  const rawSets = loadedSets ?? []
   const { setSort, setView } = useSettings()
   const [query, setQuery] = useState('')
   const compact = setView === 'list'
@@ -23,6 +26,7 @@ export default function FolderPage({ id, go }: { id: ID; go: (r: Route) => void 
     setSort === 'name' ? a.name.localeCompare(b.name, 'ko', { numeric: true })
       : setSort === 'new' ? b.createdAt - a.createdAt : a.createdAt - b.createdAt)
   const words = useLiveQuery(() => db.words.where('folderId').equals(id).toArray(), [id]) ?? []
+  const [error, setError] = useState('')
   const [addSet, setAddSet] = useState(false)
   // 접어 둔 대분류(접두 번호) 목록 — 폴더별로 기억
   const foldKey = `setFold:${id}`
@@ -31,11 +35,13 @@ export default function FolderPage({ id, go }: { id: ID; go: (r: Route) => void 
   const nameKey = `groupNames:${id}`
   const [gNames, setGNames] = useState<Record<string, string>>(() => { try { return JSON.parse(localStorage.getItem(nameKey) ?? '{}') } catch { return {} } })
   const renameGroup = (k: string) => {
-    const n = prompt(`'${k}' 대분류 이름 (비우면 삭제)`, gNames[k] ?? '')
-    if (n === null) return
-    const next = { ...gNames }
-    if (n.trim()) next[k] = n.trim(); else delete next[k]
-    setGNames(next); localStorage.setItem(nameKey, JSON.stringify(next))
+    open({ kind: 'name', title: k + ' 대분류 이름', initial: gNames[k] ?? '', allowEmpty: true, run: n => {
+      const next = { ...gNames }
+      if (n) next[k] = n
+      else delete next[k]
+      localStorage.setItem(nameKey, JSON.stringify(next))
+      setGNames(next)
+    } })
   }
   const saveFolded = (v: string[]) => { setFolded(v); localStorage.setItem(foldKey, JSON.stringify(v)) }
   const [csv, setCsv] = useState(false)
@@ -43,7 +49,7 @@ export default function FolderPage({ id, go }: { id: ID; go: (r: Route) => void 
   const allFolders = useLiveQuery(() => db.folders.toArray(), []) ?? []
   useEffect(() => { if (folder === null) go({ n: 'folders' }) }, [folder])
 
-  if (!folder) return <Header title="…" onBack={() => go({ n: 'folders' })} />
+  if (!folder || !loadedSets) return <LoadingState />
 
   // "01-03.이름" 형태면 앞 번호("01")로 대분류. 번호 규칙이 없으면 묶지 않음
   const prefix = (n: string) => n.match(/^\s*(\d+)\s*[-–.]\s*\d+/)?.[1] ?? ''
@@ -77,7 +83,7 @@ export default function FolderPage({ id, go }: { id: ID; go: (r: Route) => void 
           className={`${compact ? '' : 'ml-auto '}w-9 h-9 rounded-lg inline-flex items-center justify-center text-zinc-400 hover:text-bad hover:bg-red-50 transition-all shrink-0`}
           title="세트 삭제"
           aria-label="세트 삭제"
-          onClick={async (e) => { e.stopPropagation(); if (confirm(`'${s.name}' 세트를 삭제할까요?`)) deleteSet(s.id!) }}
+          onClick={async (e) => { e.stopPropagation(); open({ kind: 'delete', title: '세트 삭제', description: `‘${s.name}’ 세트와 안의 단어를 모두 삭제해요.`, run: () => deleteSet(s.id!) }) }}
         >
           <Trash2 size={16} strokeWidth={1.5} />
         </button>
@@ -91,16 +97,17 @@ export default function FolderPage({ id, go }: { id: ID; go: (r: Route) => void 
   }
   const study = (ws: typeof words, label: string) => go({ n: 'study', ids: ws.map((w) => w.id!), title: `${folder.name} · ${label}`, back: { n: 'folder', id } })
   const drill = (ws: typeof words, kind: 'flash' | 'choice', label: string, cram?: boolean) => go({ n: 'drill', kind, cram, ids: ws.map((w) => w.id!), title: `${folder.name} · ${label}`, back: { n: 'folder', id } })
-  const rename = async () => {
-    const n = prompt('폴더 이름', folder.name)
-    if (n?.trim()) db.folders.update(id, { name: n.trim() })
-  }
-  const remove = async () => {
-    if (confirm(`'${folder.name}' 폴더와 안의 모든 세트·단어를 삭제할까요?`)) { await deleteFolder(id); go({ n: 'folders' }) }
-  }
+  const rename = () => open({ kind: 'name', title: '폴더 이름 변경', initial: folder.name,
+    run: name => db.folders.update(id, { name }) })
+  const remove = () => open({
+    kind: 'delete', title: '폴더 삭제',
+    description: `‘${folder.name}’ 폴더와 세트 ${rawSets.length}개, 단어 ${words.length}개를 삭제해요.`,
+    run: async () => { await deleteFolder(id); go({ n: 'folders' }) },
+  })
 
   return (
     <>
+      {dialog}
       <div className="max-w-5xl mx-auto px-4 md:px-5 py-5 md:py-7">
         <header className="flex items-center gap-2 mb-5 md:mb-8">
           <button aria-label="단어장으로 돌아가기" className="h-11 text-sub" onClick={() => go({ n: 'folders' })}><ChevronLeft /></button>
@@ -132,7 +139,7 @@ export default function FolderPage({ id, go }: { id: ID; go: (r: Route) => void 
                 세트 <span className="text-sub font-normal ml-1 tabular-nums">{q ? `${sets.length} / ${rawSets.length}` : rawSets.length}</span>
               </h2>
               <div className="flex items-center gap-2">
-                <Btn small className="set-action" onClick={() => setAddSet(true)}>
+                <Btn small className="set-action" onClick={() => { setError(''); setAddSet(true) }}>
                   <Plus size={15} strokeWidth={1.5} />
                   <span>세트 추가</span>
                 </Btn>
@@ -157,8 +164,8 @@ export default function FolderPage({ id, go }: { id: ID; go: (r: Route) => void 
             )}
 
             {sets.length === 0 ? (
-              <EmptyState pose={q ? 'confused' : 'sleep'}>
-                {q ? '검색 결과가 없습니다.' : '세트가 없습니다.'}
+              <EmptyState image={q ? 'thinking' : 'studying'}>
+                {q ? '검색 결과가 없어요. 세트 이름을 확인해 보세요.' : '첫 세트를 추가해 보세요.'}
               </EmptyState>
             ) : (
               <>
@@ -216,16 +223,19 @@ export default function FolderPage({ id, go }: { id: ID; go: (r: Route) => void 
 
       {addSet && (
         <Modal title="세트 추가" onClose={() => setAddSet(false)}>
+          {error && <ErrorNotice>{error}</ErrorNotice>}
           <Field label="세트 이름">
-            <input autoFocus className={inputCls} value={setName} onChange={(e) => setSetName(e.target.value)} />
+            <input data-initial-focus className={inputCls} value={setName} onChange={(e) => setSetName(e.target.value)} />
           </Field>
           <Btn
-            primary
+            primary disabled={!setName.trim()}
             className="w-full"
             onClick={async () => {
               if (!setName.trim()) return
-              const sid = await db.sets.add({ folderId: id, name: setName.trim(), createdAt: Date.now() })
-              setSetName(''); setAddSet(false); go({ n: 'set', id: sid })
+              try {
+                const sid = await db.sets.add({ folderId: id, name: setName.trim(), createdAt: Date.now() })
+                setSetName(''); setAddSet(false); go({ n: 'set', id: sid })
+              } catch { setError('세트를 만들지 못했어요. 다시 시도해 주세요.') }
             }}
           >
             추가
