@@ -177,3 +177,104 @@ canvas.ink { touch-action: none; display: block; width: 100%; height: 100%; }
 }
 
 .favorite-star { fill:#FFE43D; stroke:#B78B00; }
+
+/* 시험 탭 */
+.tests-screen { display:flex; flex-direction:column; gap:16px; }
+.test-heading { display:flex; align-items:center; gap:12px; }
+.test-heading img { width:52px; height:52px; object-fit:contain; }
+.test-heading h1 { font-size:24px; line-height:1.2; font-weight:750; }
+.test-heading p, .test-help { font-size:13px; color:#736D82; }
+.test-heading p { margin-top:4px; }
+.test-panel, .test-language, .test-empty { background:white; border:1px solid var(--line); border-radius:18px; padding:16px; }
+.test-panel { display:flex; flex-direction:column; gap:14px; }
+.test-panel h2, .test-language h2, .test-empty h2 { font-size:18px; font-weight:700; }
+.test-section h3 { font-size:14px; font-weight:700; margin-bottom:8px; }
+.test-language { display:flex; flex-direction:column; gap:10px; }
+.test-modes, .test-records, .test-shortcuts, .test-scopes { display:grid; gap:8px; }
+.test-mode, .test-scope, .test-shortcuts button, .test-records button {
+  border:1px solid var(--line); border-radius:12px; background:white; text-align:left;
+}
+.test-mode { display:flex; align-items:center; gap:10px; padding:8px 12px; min-height:60px; }
+.test-mode img { width:40px; height:40px; object-fit:contain; flex-shrink:0; }
+.test-mode strong, .test-records strong { display:block; font-size:15px; font-weight:700; }
+.test-mode small, .test-records small { display:block; font-size:12px; color:#736D82; margin-top:2px; }
+.test-mode[aria-pressed=true], .test-scope[aria-pressed=true] { background:var(--panel); border-color:var(--purple); color:var(--purple); }
+.test-options { display:grid; gap:16px; }
+.test-scope { display:flex; justify-content:space-between; align-items:center; min-height:42px; padding:8px 12px; font-size:14px; font-weight:600; }
+.test-scope > span:last-child { font-size:12px; color:#736D82; }
+.test-count { background:#F1EFF6; border-radius:10px; padding:10px 12px; font-size:14px; }
+.test-section .test-help { margin-top:7px; }
+.test-start { width:100%; min-height:50px !important; font-size:16px !important; }
+.test-start:disabled, .test-scope:disabled, .test-shortcuts button:disabled { opacity:.45; }
+.test-shortcuts { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.test-shortcuts button, .test-records button { display:flex; align-items:center; gap:8px; min-height:48px; padding:8px 10px; }
+.test-shortcuts button { font-size:14px; font-weight:600; }
+.test-shortcuts button img { width:25px; height:25px; object-fit:contain; }
+.test-shortcuts button > svg:last-child { margin-left:auto; flex-shrink:0; color:#736D82; }
+.test-record-icon { width:36px; height:36px; display:grid; place-items:center; border-radius:10px; background:var(--panel); color:var(--purple); flex-shrink:0; }
+.test-empty { display:flex; flex-direction:column; align-items:center; text-align:center; gap:8px; padding:28px 16px; }
+.test-empty img { width:90px; height:90px; object-fit:contain; }
+.test-empty p { font-size:14px; color:#736D82; }
+.tests-screen .resume-card { border:1px solid #BFA1EF; box-shadow:none; }
+@media(min-width:640px) {
+  .test-panel, .test-language { padding:20px; }
+  .test-modes { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .test-options, .test-records { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .test-shortcuts { grid-template-columns:repeat(4,minmax(0,1fr)); }
+  .test-heading img { width:64px; height:64px; }
+}
+@media(max-width:639px) {
+  .test-scopes { grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; }
+  .test-scope { flex-direction:column; gap:2px; padding:8px 0; font-size:13px; }
+  .test-scope > span:first-child { gap:3px; }
+}
+@media(max-width:369px) {
+  .test-shortcuts button { gap:4px; padding:8px 6px; font-size:13px; }
+  .test-shortcuts button img { width:21px; height:21px; }
+}
+
+/* 전체 화면 필기 학습 */
+.voku.study-screen { padding-left:0; height:100dvh; overflow:auto; }
+.study-layout {
+  width:100%; max-width:920px; margin:auto; height:100%; min-height:490px;
+  display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:auto auto auto minmax(140px,1fr) auto;
+  padding:4px 12px 12px; gap:10px;
+}
+.study-card, .study-paper { display:flex; flex-direction:column; border:1px solid var(--line); border-radius:18px; background:white; }
+.study-card { padding:14px; overflow:auto; text-align:center; overflow-wrap:anywhere; max-height:32dvh; }
+.study-card h2 { font-size:clamp(28px,5vw,42px); font-weight:750; line-height:1.2; }
+.study-paper { overflow:hidden; }
+.study-tools { display:flex; justify-content:center; padding:4px; border-bottom:1px solid var(--line); gap:2px; }
+.study-tools button, .study-icon { display:flex; align-items:center; justify-content:center; height:42px; border-radius:10px; }
+.study-tools button { flex:1; max-width:52px; }
+.study-icon { min-width:42px; border:1px solid var(--line); background:white; }
+.study-layout button[aria-pressed=true]:not(.segments button) { color:var(--purple); background:var(--panel); border-color:var(--lavender); }
+.study-layout button:disabled { opacity:.35; }
+@media(min-width:640px) {
+  .study-layout { padding:12px 24px 18px; gap:14px; }
+  .study-card { padding:20px; }
+}
+@media(min-width:560px) and (orientation:landscape) {
+  .study-layout {
+    max-width:1200px; min-height:310px; grid-template-columns:minmax(0,2fr) minmax(0,3fr);
+    grid-template-rows:auto auto minmax(0,1fr) auto;
+    padding-inline:max(12px,env(safe-area-inset-left),env(safe-area-inset-right));
+  }
+  .study-layout header { grid-column:1/-1; }
+  .study-paper { grid-column:2; grid-row:2/5; }
+  .study-card { max-height:none; }
+}
+@media(max-height:600px) {
+  .study-layout { gap:6px; padding-block:0 6px; }
+  .study-card { padding:8px; }
+  .study-card h2 { font-size:26px; }
+}
+@media(max-height:480px) {
+  .study-screen > section { padding-block:6px; }
+  .study-screen > section img { width:20dvh; }
+  .study-screen > section :is(h1,p) { margin-block:6px; }
+}
+@media(min-width:560px) and (max-width:740px) and (orientation:landscape) {
+  .study-layout { grid-template-columns:minmax(250px, 42%) minmax(0,1fr); }
+  .study-layout .study-icon[aria-pressed] svg.lucide-shuffle { display:none; }
+}

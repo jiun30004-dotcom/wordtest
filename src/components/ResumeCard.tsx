@@ -9,11 +9,11 @@ export default function ResumeCard({ go }: { go: (r: Route) => void }) {
   const active = useLiveQuery(() => loadSession(), [])
   if (!active || active.finished) return null
   return (
-      <div className="flex flex-wrap items-center gap-x-3.5 gap-y-3 rounded-2xl bg-accent-soft border border-accent-brand/20 p-4 sm:p-5">
+      <div className="resume-card flex flex-wrap items-center gap-x-3.5 gap-y-3 rounded-2xl bg-accent-soft border border-accent-brand/20 p-4 sm:p-5">
         <div className="hidden sm:flex w-10 h-10 rounded-xl bg-white items-center justify-center text-accent shrink-0">
           <Play size={17} strokeWidth={1.5} />
         </div>
-        <div className="min-w-[12rem] flex-1">
+        <div className="min-w-0 flex-1 basis-40">
           <div className="text-xs text-accent-ink/80 whitespace-nowrap">풀던 시험 · <span className="tabular-nums">{Object.keys(active.rev).length} / {active.items.length}</span> 확인함</div>
           <div className="text-sm font-semibold text-accent-ink truncate mt-0.5">{active.title}</div>
           <div className="mt-2.5 h-1.5 rounded-full bg-white overflow-hidden">

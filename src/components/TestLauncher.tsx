@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { AlertCircle, BookOpen, Layers, ListChecks, Play, Shuffle, Star } from 'lucide-react'
+import { AlertCircle, BookOpen, ChevronRight, Layers, ListChecks, Play, Shuffle, Star } from 'lucide-react'
 import { useSettings } from '../db'
 import type { Mode, Word } from '../types'
 import { Btn, Seg } from './ui'
@@ -20,8 +20,9 @@ const loadLimit = (key: string, fallback: LimitOpt): LimitOpt => {
 }
 
 /** 폴더·세트 화면 공용 시험 시작 카드: 단어 수(랜덤 추출) + 모드 선택 + 전체/별표/취약 시험 */
-export default function TestLauncher({ folderLayout, words, allLabel, onRun, onStudy, onDrill, defaultLimit = 0 }: {
+export default function TestLauncher({ folderLayout, testTab, words, allLabel, onRun, onStudy, onDrill, defaultLimit = 0 }: {
   folderLayout?: boolean
+  testTab?: boolean
   words: Word[]
   allLabel: string
   onRun: (list: Word[], label: string, mode: Mode) => void
@@ -51,6 +52,93 @@ export default function TestLauncher({ folderLayout, words, allLabel, onRun, onS
   const srs = useSrs()
   const { due, fresh } = srsSplit(words, srs, settings.newCards)
   const todayCards = [...due, ...fresh]
+  const [scope, setScope] = useState<'all' | 'star' | 'weak'>('all')
+  const activeScope = scope === 'star' && !stars.length || scope === 'weak' && !weak.length ? 'all' : scope
+  const scopeWords = activeScope === 'star' ? stars : activeScope === 'weak' ? weak : words
+  const scopeLabel = activeScope === 'star' ? '별표 단어 시험' : activeScope === 'weak' ? '취약 단어 시험' : '전체 시험'
+
+  if (testTab) {
+    const quizPresets = availPresets.filter(n => n < scopeWords.length)
+    const quizOpt = limit && limit < scopeWords.length ? activeOpt : 'all'
+    return (
+      <>
+        <section className="test-panel">
+          <h2>시험 시작</h2>
+          <div className="test-section">
+            <h3>시험 모드</h3>
+            <div className="test-modes">
+              {([
+                ['sheet', '시험지', '여러 문제를 한눈에 풀기', 'mode_test'],
+                ['focus', '집중 쓰기', '한 문제씩 직접 쓰기', 'mode_writing'],
+                ['tts', 'TTS 받아쓰기', '듣고 외국어로 쓰기', 'mode_listening'],
+              ] as const).map(([value, label, description, image]) => (
+                <button key={value} aria-pressed={mode === value} className="test-mode" onClick={() => setMode(value)}>
+                  <img src={`./voku/${image}.png`} alt="" />
+                  <span className="min-w-0 text-left"><strong>{label}</strong><small>{description}</small></span>
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="test-options">
+            <div className="test-section">
+              <h3>출제 범위</h3>
+              <div className="test-scopes">
+                {([
+                  ['all', '전체 단어', words.length],
+                  ['star', '별표 단어', stars.length],
+                  ['weak', '취약 단어', weak.length],
+                ] as const).map(([value, label, count]) => (
+                  <button key={value} aria-pressed={activeScope === value} disabled={!count}
+                    onClick={() => setScope(value)} className="test-scope">
+                    <span className="flex items-center gap-1.5">
+                      {value === 'star' && <Star size={15} className="favorite-star" />}
+                      {value === 'weak' && <AlertCircle size={15} />}
+                      {label}
+                    </span>
+                    <span className="tabular-nums">{count}개</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="test-section">
+              <h3>문제 수</h3>
+              {quizPresets.length > 0 ? (
+                <Seg className="segments" value={quizOpt} onChange={setLimitOpt} options={[
+                  ...quizPresets.map(n => ({ v: String(n) as LimitOpt, label: `${n}개` })),
+                  { v: 'all', label: '전체' },
+                ]} />
+              ) : <p className="test-count">전체 {scopeWords.length}개</p>}
+              {quizPresets.length > 0 && <p className="test-help">{quizOpt === 'all' ? '범위의 모든 단어를 출제해요.' : `선택한 범위에서 ${limit}개를 무작위로 출제해요.`}</p>}
+            </div>
+          </div>
+          <button className="action primary test-start" disabled={!scopeWords.length}
+            onClick={() => onRun(pickWords(scopeWords, limit), tag(scopeLabel, scopeWords.length), mode)}>
+            <Play size={18} fill="currentColor" /> 시험 시작
+            <span className="ml-auto tabular-nums">{cap(scopeWords.length)}문제</span>
+          </button>
+        </section>
+        <section className="test-panel">
+          <h2>다른 학습 방법</h2>
+          <div className="test-shortcuts">
+            <button disabled={!words.length} onClick={() => onStudy(pickWords(words, limit), tag('학습', words.length))}>
+              <img src="./voku/mode_writing.png" alt="" /><span>전체 학습</span><ChevronRight size={16} />
+            </button>
+            <button disabled={!stars.length} onClick={() => onStudy(pickWords(stars, limit), tag('별표 학습', stars.length))}>
+              <Star size={20} className="favorite-star" /><span>별표 학습</span><ChevronRight size={16} />
+            </button>
+            <button disabled={!words.length} onClick={() => todayCards.length
+              ? onDrill(pickSrsCards(due, fresh, limit), 'flash', tag('카드 암기', todayCards.length))
+              : onDrill(pickWords(words, limit), 'flash', tag('카드 암기', words.length), true)}>
+              <img src="./voku/mode_flashcards.png" alt="" /><span>카드 암기</span><ChevronRight size={16} />
+            </button>
+            <button disabled={!words.length} onClick={() => onDrill(pickWords(words, limit), 'choice', tag('객관식', words.length))}>
+              <img src="./voku/mode_test.png" alt="" /><span>객관식</span><ChevronRight size={16} />
+            </button>
+          </div>
+        </section>
+      </>
+    )
+  }
 
   return (
     <section className={folderLayout ? 'launcher' : 'rounded-2xl border border-black/[0.06] bg-white shadow-sm p-5 sm:p-6'}>

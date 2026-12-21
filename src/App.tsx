@@ -62,7 +62,7 @@ export default function App() {
   const tab = tabOf(route)
   return (
     <Suspense fallback={null}>
-      {tab ? <div className={["home", "folders", "folder", "set"].includes(route.n) ? "voku" : undefined} style={{ paddingBottom: `calc(${TAB_H}px + env(safe-area-inset-bottom))` }}>{page}</div> : page}
+      {tab ? <div className={["home", "folders", "folder", "set", "tests"].includes(route.n) ? "voku" : undefined} style={{ paddingBottom: `calc(${TAB_H}px + env(safe-area-inset-bottom))` }}>{page}</div> : page}
       {tab && <TabBar active={tab} go={go} />}
     </Suspense>
   )
