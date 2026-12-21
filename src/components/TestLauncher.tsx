@@ -3,7 +3,6 @@ import { AlertCircle, BookOpen, Layers, ListChecks, Play, Shuffle, Star } from '
 import { useSettings } from '../db'
 import type { Mode, Word } from '../types'
 import { Btn, Seg } from './ui'
-import { Garden } from './Progress'
 import { srsSplit, useSrs, useStudyLog, weakWord } from '../lib/progress'
 import { pickSrsCards, pickWords } from '../lib/quiz'
 
@@ -21,7 +20,8 @@ const loadLimit = (key: string, fallback: LimitOpt): LimitOpt => {
 }
 
 /** 폴더·세트 화면 공용 시험 시작 카드: 단어 수(랜덤 추출) + 모드 선택 + 전체/별표/취약 시험 */
-export default function TestLauncher({ words, allLabel, onRun, onStudy, onDrill, defaultLimit = 0 }: {
+export default function TestLauncher({ folderLayout, words, allLabel, onRun, onStudy, onDrill, defaultLimit = 0 }: {
+  folderLayout?: boolean
   words: Word[]
   allLabel: string
   onRun: (list: Word[], label: string, mode: Mode) => void
@@ -53,7 +53,7 @@ export default function TestLauncher({ words, allLabel, onRun, onStudy, onDrill,
   const todayCards = [...due, ...fresh]
 
   return (
-    <section className="rounded-2xl border border-black/[0.06] bg-white shadow-sm p-5 sm:p-6">
+    <section className={folderLayout ? 'launcher' : 'rounded-2xl border border-black/[0.06] bg-white shadow-sm p-5 sm:p-6'}>
       {availPresets.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3 mb-5 pb-5 border-b border-black/[0.06]">
           <div className="inline-flex items-center gap-2">
@@ -61,7 +61,7 @@ export default function TestLauncher({ words, allLabel, onRun, onStudy, onDrill,
             <span className="text-sm font-medium text-ink">단어 수</span>
             {limit > 0 && <span className="text-xs text-sub tabular-nums">최대 {limit}개 랜덤</span>}
           </div>
-          <Seg
+          <Seg className={folderLayout ? 'segments' : undefined}
             small
             value={activeOpt}
             onChange={setLimitOpt}
@@ -82,7 +82,7 @@ export default function TestLauncher({ words, allLabel, onRun, onStudy, onDrill,
           <span className="text-xs px-2 py-0.5 rounded-md bg-[#F1F3F5] text-sub tabular-nums">{cap(words.length)}</span>
         </Btn>
         <Btn className="justify-between sm:justify-center" disabled={!stars.length} onClick={() => onStudy(pickWords(stars, limit), tag('별표 학습', stars.length))}>
-          <Star size={15} strokeWidth={1.5} className="text-amber-500" />
+          <Star size={15} strokeWidth={1.5} className="favorite-star" />
           <span>별표 학습</span>
           <span className="text-xs px-2 py-0.5 rounded-md bg-[#F1F3F5] text-sub tabular-nums">{cap(stars.length)}</span>
         </Btn>
@@ -93,12 +93,12 @@ export default function TestLauncher({ words, allLabel, onRun, onStudy, onDrill,
         <div className="grid grid-cols-2 gap-2 mt-3">
           {/* 오늘 볼 카드를 다 봤으면 전체를 다시 본다 (이때는 복습 일정에 반영하지 않음) */}
           <Btn disabled={!words.length} onClick={() => (todayCards.length ? onDrill(pickSrsCards(due, fresh, limit), 'flash', tag('카드 암기', todayCards.length)) : onDrill(pickWords(words, limit), 'flash', tag('카드 암기', words.length), true))}>
-            <Layers size={16} strokeWidth={1.5} className="text-accent" />
+            {folderLayout ? <img src="./voku/mode_flashcards.png" alt="" width={26} /> : <Layers size={16} strokeWidth={1.5} className="text-accent" />}
             <span>카드 암기</span>
             {todayCards.length > 0 && <span className="text-xs px-2 py-0.5 rounded-md bg-[#F1F3F5] text-sub tabular-nums">{cap(todayCards.length)}</span>}
           </Btn>
           <Btn disabled={words.length < 1} onClick={() => onDrill(pickWords(words, limit), 'choice', tag('객관식', words.length))}>
-            <ListChecks size={16} strokeWidth={1.5} className="text-accent" />
+            {folderLayout ? <img src="./voku/mode_test.png" alt="" width={26} /> : <ListChecks size={16} strokeWidth={1.5} className="text-accent" />}
             <span>객관식</span>
             {words.length > 0 && <span className="text-xs px-2 py-0.5 rounded-md bg-[#F1F3F5] text-sub tabular-nums">{cap(words.length)}</span>}
           </Btn>
@@ -106,7 +106,7 @@ export default function TestLauncher({ words, allLabel, onRun, onStudy, onDrill,
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3 mb-5">
         <span className="text-sm font-medium text-sub">시험 모드</span>
-        <Seg
+        <Seg className={folderLayout ? 'segments' : undefined}
           value={mode}
           onChange={setMode}
           options={[
@@ -117,29 +117,28 @@ export default function TestLauncher({ words, allLabel, onRun, onStudy, onDrill,
         />
       </div>
       <div className="grid gap-3 sm:grid-cols-3">
-        <Btn primary className="h-auto py-3.5 px-5 rounded-xl justify-between" onClick={() => onRun(pickWords(words, limit), tag('전체 시험', words.length), mode)}>
+        <Btn primary disabled={folderLayout && !words.length} className="h-auto py-3.5 px-5 rounded-xl justify-between" onClick={() => onRun(pickWords(words, limit), tag('전체 시험', words.length), mode)}>
           <span className="inline-flex items-center gap-2">
             <Play size={16} strokeWidth={1.5} />
-            <span>{allLabel}</span>
+            <span>{folderLayout ? '전체 시험' : allLabel}</span>
           </span>
           <span className="text-xs px-2 py-0.5 rounded-md bg-white/15 text-white/90 tabular-nums">{cap(words.length)}</span>
         </Btn>
         <Btn className="h-auto py-3.5 px-5 rounded-xl justify-between" disabled={!stars.length} onClick={() => onRun(pickWords(stars, limit), tag('별표 시험', stars.length), mode)}>
           <span className="inline-flex items-center gap-2">
-            <Star size={16} strokeWidth={1.5} className="text-amber-500" />
-            <span>별표 단어 시험</span>
+            <Star size={16} strokeWidth={1.5} className="favorite-star" />
+            <span>{folderLayout ? '별표 시험' : '별표 단어 시험'}</span>
           </span>
           <span className="text-xs px-2 py-0.5 rounded-md bg-[#F1F3F5] text-sub tabular-nums">{cap(stars.length)}</span>
         </Btn>
         <Btn className="h-auto py-3.5 px-5 rounded-xl justify-between" disabled={!weak.length} onClick={() => onRun(pickWords(weak, limit), tag('취약 단어 시험', weak.length), mode)}>
           <span className="inline-flex items-center gap-2">
             <AlertCircle size={16} strokeWidth={1.5} className="text-sub" />
-            <span>취약 단어 시험</span>
+            <span>{folderLayout ? '취약 시험' : '취약 단어 시험'}</span>
           </span>
           <span className="text-xs px-2 py-0.5 rounded-md bg-[#F1F3F5] text-sub tabular-nums">{cap(weak.length)}</span>
         </Btn>
       </div>
-      {words.length > 0 && <div className="mt-5 pt-5 border-t border-black/[0.06]"><Garden words={words} /></div>}
     </section>
   )
 }

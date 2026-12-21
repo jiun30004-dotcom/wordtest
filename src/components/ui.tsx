@@ -42,6 +42,7 @@ export function Seg<T extends string>({ value, options, onChange, small, disable
         return (
           <button
             key={o.v}
+            aria-pressed={active}
             onClick={() => onChange(o.v)}
             onPointerUp={blurOnPointer}
             className={`inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-all duration-150 ${

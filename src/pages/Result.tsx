@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ArrowLeft, Home as HomeIcon, RefreshCw, RotateCcw, Star } from 'lucide-react'
 import { db } from '../db'
-import { STAGES, useActivity } from '../lib/progress'
+import { useActivity } from '../lib/progress'
 import { clearSession, isWrong, loadSession, promptAnswer, startQuiz } from '../lib/quiz'
 import type { ID, QuizSession, Word } from '../types'
 import { Btn, Header } from '../components/ui'
@@ -76,7 +76,7 @@ export default function Result({ go }: { go: (r: Route) => void }) {
             <div className="py-6">
               <div className="text-3xl font-semibold tracking-tight text-ink tabular-nums">{starred.length}</div>
               <div className="text-xs font-medium text-sub mt-1 inline-flex items-center justify-center gap-1">
-                <Star size={12} strokeWidth={1.5} className="text-amber-500 fill-amber-500" />
+                <Star size={12} strokeWidth={1.5} className="favorite-star" />
                 <span>별표</span>
               </div>
             </div>
@@ -84,7 +84,6 @@ export default function Result({ go }: { go: (r: Route) => void }) {
         </div>
 
         <div className="rounded-2xl border border-black/[0.06] bg-white shadow-sm px-5 sm:px-6 py-4 flex flex-wrap items-center gap-x-6 gap-y-2 text-[15px]">
-          <span className="text-ink">{(s.grew ?? 0) > 0 ? `${STAGES[1].emoji} ` : ''}{(s.grew ?? 0) > 0 ? <><b className="font-semibold">{s.grew}단어</b>가 한 단계 자랐어요</> : '꾸준히 하면 단어가 자라요'}</span>
           <span className="text-sub tabular-nums">🔥 {streak}일 연속 · 오늘 {today}단어</span>
         </div>
 
@@ -96,7 +95,7 @@ export default function Result({ go }: { go: (r: Route) => void }) {
           <div className="grid grid-cols-2 sm:grid-flow-col sm:auto-cols-fr gap-2.5">
             {starred.length > 0 && (
               <Btn className="col-span-2 sm:col-span-1 h-auto py-3 px-4 rounded-xl" onClick={() => again(starred, '별표 재시험')}>
-                <Star size={16} strokeWidth={1.5} className="text-amber-500" />
+                <Star size={16} strokeWidth={1.5} className="favorite-star" />
                 <span>별표 단어만 ({starred.length})</span>
               </Btn>
             )}

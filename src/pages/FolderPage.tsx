@@ -1,11 +1,12 @@
 import { useState, useEffect } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ChevronDown, ChevronsDownUp, ChevronsUpDown, LayoutGrid, List, Pencil, Plus, Search, Star, Trash2, Upload, X } from 'lucide-react'
+import { ChevronDown, ChevronsDownUp, ChevronsUpDown, ChevronLeft, Ellipsis, Pencil, Plus, Star, Trash2, Upload } from 'lucide-react'
 import { db, deleteFolder, deleteSet, saveSettings, useSettings } from '../db'
 import { startQuiz } from '../lib/quiz'
 import type { ID, Mode } from '../types'
 import { Btn, Field, Header, Modal, Seg, inputCls } from '../components/ui'
 import { EmptyState } from '../components/Mascot'
+import { FolderIcon, SearchField } from '../components/Voku'
 import TestLauncher from '../components/TestLauncher'
 import CsvImport from '../components/CsvImport'
 import type { Route } from '../App'
@@ -58,45 +59,31 @@ export default function FolderPage({ id, go }: { id: ID; go: (r: Route) => void 
   const allFolded = foldable.length > 0 && foldable.every((k) => folded.includes(k))
   const stars = words.filter((w) => w.starred)
   const renderSet = (s: (typeof sets)[number]) => {
-                const ws = words.filter((w) => w.setId === s.id)
-                const starredCount = ws.filter((w) => w.starred).length
-                return (
-                  <div
-                    key={s.id}
-                    className={`group rounded-2xl border border-black/[0.06] bg-white shadow-sm ${compact ? 'pl-3 sm:pl-4 pr-1 sm:pr-2 py-2.5 gap-2 sm:gap-3' : 'px-5 py-4 gap-4'} flex items-center cursor-pointer transition-all duration-150 hover:bg-zinc-50/80 hover:border-black/[0.1] hover:shadow active:scale-[0.998]`}
-                    onClick={() => go({ n: 'set', id: s.id! })}
-                  >
-                    <div className="min-w-0 flex-1">
-                      <div className={`font-semibold tracking-tight text-ink truncate ${compact ? 'text-[15px]' : 'text-[17px]'}`}>{s.name}</div>
-                      <div className={`flex items-center text-xs text-sub tabular-nums mt-1 ${compact ? 'gap-1.5 sm:hidden' : 'gap-2.5'}`}>
-                        <span>{!compact && '단어 '}<b className="font-medium text-ink">{ws.length}</b></span>
-                        <span className="text-zinc-300">·</span>
-                        <span className="inline-flex items-center gap-1">
-                          <Star size={12} strokeWidth={1.5} className={starredCount > 0 ? 'text-amber-500 fill-amber-500' : 'text-zinc-300'} />
-                          <b className="font-medium text-ink">{starredCount}</b>
-                        </span>
-                      </div>
-                    </div>
-                    {compact && (
-                      <div className="ml-auto hidden sm:flex items-center gap-2.5 text-xs text-sub tabular-nums shrink-0">
-                        <span>단어 <b className="font-medium text-ink">{ws.length}</b></span>
-                        <span className="inline-flex items-center gap-1">
-                          <Star size={12} strokeWidth={1.5} className={starredCount > 0 ? 'text-amber-500 fill-amber-500' : 'text-zinc-300'} />
-                          <b className="font-medium text-ink">{starredCount}</b>
-                        </span>
-                      </div>
-                    )}
-                    <button
-                      className={`${compact ? '' : 'ml-auto '}w-9 h-9 rounded-lg inline-flex items-center justify-center text-zinc-400 hover:text-bad hover:bg-red-50 transition-all shrink-0`}
-                      title="세트 삭제"
-                      aria-label="세트 삭제"
-                      onClick={async (e) => { e.stopPropagation(); if (confirm(`'${s.name}' 세트를 삭제할까요?`)) deleteSet(s.id!) }}
-                    >
-                      <Trash2 size={16} strokeWidth={1.5} />
-                    </button>
-                  </div>
-                )
-                }
+    const ws = words.filter((w) => w.setId === s.id)
+    const starredCount = ws.filter((w) => w.starred).length
+    return (
+      <div
+        key={s.id}
+        className={compact ? 'flex items-center border-b min-h-14 gap-3' : 'flex items-center gap-3 bg-white border rounded-xl p-4'}
+      >
+        <button className={`flex-1 min-w-0 text-left py-2 ${compact ? 'flex items-center gap-2' : ''}`} onClick={() => go({ n: 'set', id: s.id! })}>
+          <span className="block truncate font-semibold flex-1">{s.name}</span>
+          <span className="flex items-center gap-2 text-xs text-sub">
+            단어 {ws.length}
+            <Star size={13} aria-label="별표" className={starredCount ? 'favorite-star' : ''} />{starredCount}
+          </span>
+        </button>
+        <button
+          className={`${compact ? '' : 'ml-auto '}w-9 h-9 rounded-lg inline-flex items-center justify-center text-zinc-400 hover:text-bad hover:bg-red-50 transition-all shrink-0`}
+          title="세트 삭제"
+          aria-label="세트 삭제"
+          onClick={async (e) => { e.stopPropagation(); if (confirm(`'${s.name}' 세트를 삭제할까요?`)) deleteSet(s.id!) }}
+        >
+          <Trash2 size={16} strokeWidth={1.5} />
+        </button>
+      </div>
+    )
+  }
   const run = async (list: typeof words, label: string, mode: Mode) => {
     if (!list.length) return alert('해당하는 단어가 없습니다.')
     await startQuiz({ wordIds: list.map((w) => w.id!), title: `${folder.name} · ${label}`, mode, back: { n: 'folder', id } })
@@ -114,143 +101,117 @@ export default function FolderPage({ id, go }: { id: ID; go: (r: Route) => void 
 
   return (
     <>
-      <Header
-        title={folder.name}
-        sub={
-          <>
-            <span>{folder.lang === 'es' ? '스페인어' : '영어'}</span>
-            <span className="text-zinc-300">·</span>
-            <span className="tabular-nums">세트 {rawSets.length}</span>
-            <span className="text-zinc-300">·</span>
-            <span className="tabular-nums">단어 {words.length}</span>
-            <span className="text-zinc-300">·</span>
-            <span className="inline-flex items-center gap-0.5 tabular-nums">
-              <Star size={11} strokeWidth={1.5} className={stars.length > 0 ? 'text-amber-500 fill-amber-500' : 'text-zinc-300'} />
-              {stars.length}
-            </span>
-          </>
-        }
-        onBack={() => go({ n: 'folders' })}
-        right={
-          <>
-            <Btn small ghost onClick={rename} title="폴더 이름 바꾸기">
-              <Pencil size={16} strokeWidth={1.5} />
-              <span className="hidden sm:inline">이름</span>
-            </Btn>
-            <Btn small ghost danger onClick={remove} title="폴더 삭제">
-              <Trash2 size={16} strokeWidth={1.5} />
-              <span className="hidden sm:inline">삭제</span>
-            </Btn>
-          </>
-        }
-      />
-
-      <div className="max-w-4xl mx-auto px-5 sm:px-6 py-6 sm:py-8 space-y-8">
-        <TestLauncher words={words} allLabel="폴더 전체 시험" defaultLimit={30} onRun={run} onStudy={study} onDrill={drill} />
-
-        <section>
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-            <h2 className="text-[17px] font-semibold tracking-tight text-ink">
-              세트 <span className="text-sub font-normal ml-1 tabular-nums">{q ? `${sets.length} / ${rawSets.length}` : rawSets.length}</span>
-            </h2>
-            <div className="flex items-center gap-2">
-              <Btn small onClick={() => setAddSet(true)}>
-                <Plus size={15} strokeWidth={1.5} />
-                <span>세트 추가</span>
-              </Btn>
-              <Btn small onClick={() => setCsv(true)}>
-                <Upload size={15} strokeWidth={1.5} />
-                <span>CSV 업로드</span>
-              </Btn>
-            </div>
+      <div className="max-w-5xl mx-auto px-4 md:px-5 py-5 md:py-7">
+        <header className="flex items-center gap-2 mb-5 md:mb-8">
+          <button aria-label="단어장으로 돌아가기" className="h-11 text-sub" onClick={() => go({ n: 'folders' })}><ChevronLeft /></button>
+          <FolderIcon id={id} size={48} />
+          <div className="min-w-0 flex-1">
+            <h1 className="text-xl md:text-2xl font-bold break-words">{folder.name}</h1>
+            <p className="text-xs text-sub">{folder.lang === 'es' ? '스페인어' : '영어'} · 세트 {rawSets.length} · 단어 {words.length} · 별표 {stars.length}</p>
           </div>
-
-          {rawSets.length > 1 && (
-            <div className="mb-3 flex flex-wrap items-center gap-2">
-              <Seg small value={setSort === 'new' || setSort === 'old' ? setSort : 'name'} onChange={(v) => saveSettings({ setSort: v })} options={[{ v: 'name', label: '이름순' }, { v: 'old', label: '등록순' }, { v: 'new', label: '최신순' }]} />
-              <Seg
-                small
-                value={setView}
-                onChange={(v) => saveSettings({ setView: v })}
-                options={[
-                  { v: 'card', label: <span className="inline-flex items-center gap-1"><LayoutGrid size={13} strokeWidth={1.5} />카드</span> },
-                  { v: 'list', label: <span className="inline-flex items-center gap-1"><List size={14} strokeWidth={1.5} />목록</span> },
-                ]}
-              />
-              {rawSets.length > 5 && (
-                <div className="relative ml-auto w-full sm:w-56">
-                  <Search size={14} strokeWidth={1.5} className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400" />
-                  <input
-                    className="w-full h-9 rounded-xl border border-black/[0.08] pl-8 pr-8 text-sm bg-white placeholder:text-zinc-400 focus:border-accent-brand focus:ring-2 focus:ring-accent-brand/20"
-                    placeholder="세트 검색"
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                  />
-                  {query && (
-                    <button className="absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 rounded-md inline-flex items-center justify-center text-zinc-400 hover:text-ink" onClick={() => setQuery('')} aria-label="검색 지우기">
-                      <X size={14} strokeWidth={1.5} />
-                    </button>
-                  )}
-                </div>
-              )}
+          <div className="hidden md:flex">
+            <Btn small ghost onClick={rename}><Pencil size={16} />이름</Btn>
+            <Btn small ghost danger onClick={remove}><Trash2 size={16} />삭제</Btn>
+          </div>
+          <details className="relative md:hidden">
+            <summary aria-label="폴더 관리" className="grid place-items-center bg-surface rounded-xl w-10 h-10"><Ellipsis size={18} /></summary>
+            <div className="absolute right-0 z-10 rounded-xl bg-white border p-2 grid" onClick={e => e.currentTarget.closest('details')?.removeAttribute('open')}>
+              <Btn ghost onClick={rename}>이름 바꾸기</Btn>
+              <Btn ghost danger onClick={remove}>폴더 삭제</Btn>
             </div>
-          )}
-
-          {sets.length === 0 ? (
-            <EmptyState pose={q ? 'confused' : 'sleep'}>
-              {q ? '검색 결과가 없습니다.' : '세트가 없습니다.'}
-            </EmptyState>
-          ) : (
-            <>
-              {groups.length > 1 && (
-                <div className="mb-2 flex justify-end">
-                  <button
-                    className="inline-flex items-center gap-1 text-xs text-sub hover:text-ink px-2 py-1 rounded-md hover:bg-black/[0.04]"
-                    onClick={() => saveFolded(allFolded ? [] : foldable)}
-                  >
-                    {allFolded ? <ChevronsUpDown size={13} strokeWidth={1.5} /> : <ChevronsDownUp size={13} strokeWidth={1.5} />}
-                    {allFolded ? '모두 펼치기' : '모두 접기'}
-                  </button>
-                </div>
-              )}
-              <div className="space-y-4">
-                {groups.map((g) => {
-                  const open = !g.key || q !== '' || !folded.includes(g.key)
-                  const gWords = g.items.reduce((n, s) => n + words.filter((w) => w.setId === s.id).length, 0)
-                  return (
-                    <div key={g.key || 'all'}>
-                      {groups.length > 1 && (
-                        <div className="flex items-center gap-1">
-                          <button
-                            className="flex-1 min-w-0 flex items-center gap-2.5 px-1 py-2 text-left"
-                            onClick={() => saveFolded(folded.includes(g.key) ? folded.filter((k) => k !== g.key) : [...folded, g.key])}
-                            aria-expanded={open}
-                          >
-                            <ChevronDown size={16} strokeWidth={1.75} className={`text-zinc-400 shrink-0 transition-transform ${open ? '' : '-rotate-90'}`} />
-                            <span className="text-[13px] font-semibold tracking-wider px-2 py-0.5 rounded-md bg-accent-soft text-accent-ink tabular-nums shrink-0">{g.key || '기타'}</span>
-                            {gNames[g.key] && <span className="text-[15px] font-semibold text-ink truncate">{gNames[g.key]}</span>}
-                            <span className="text-xs text-sub tabular-nums shrink-0">세트 {g.items.length} · 단어 {gWords}</span>
-                            <span className="flex-1 h-px bg-black/[0.06]" />
-                          </button>
-                          {g.key && (
-                            <button className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-zinc-400 hover:text-ink hover:bg-black/[0.05] shrink-0" title="대분류 이름 지정" aria-label="대분류 이름 지정" onClick={() => renameGroup(g.key)}>
-                              <Pencil size={14} strokeWidth={1.5} />
-                            </button>
-                          )}
-                        </div>
-                      )}
-                      {open && (
-                        <div className={compact ? 'grid grid-cols-2 gap-2' : 'flex flex-col gap-3'}>
-                          {g.items.map(renderSet)}
-                        </div>
-                      )}
-                    </div>
-                  )
-                })}
+          </details>
+        </header>
+        <div className="grid md:grid-cols-[0.95fr_1fr] gap-4">
+          <div className="min-w-0">
+            <h2 className="hidden md:block font-bold text-lg mb-3">폴더 학습</h2>
+            <TestLauncher folderLayout words={words} allLabel="폴더 전체 시험" defaultLimit={30} onRun={run} onStudy={study} onDrill={drill} />
+          </div>
+          <section className="min-w-0">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+              <h2 className="text-[17px] font-semibold tracking-tight text-ink">
+                세트 <span className="text-sub font-normal ml-1 tabular-nums">{q ? `${sets.length} / ${rawSets.length}` : rawSets.length}</span>
+              </h2>
+              <div className="flex items-center gap-2">
+                <Btn small className="set-action" onClick={() => setAddSet(true)}>
+                  <Plus size={15} strokeWidth={1.5} />
+                  <span>세트 추가</span>
+                </Btn>
+                <Btn small className="set-action" onClick={() => setCsv(true)}>
+                  <Upload size={15} strokeWidth={1.5} />
+                  <span>CSV 업로드</span>
+                </Btn>
               </div>
-            </>
-          )}
-        </section>
+            </div>
+
+            {rawSets.length > 1 && (
+              <div className="mb-3 space-y-2">
+                <SearchField label="세트 검색" value={query} onChange={setQuery} />
+                <div className="grid grid-cols-[1.3fr_1fr] gap-2">
+                  <Seg className="segments" small value={setSort === 'new' || setSort === 'old' ? setSort : 'name'}
+                    onChange={v => saveSettings({ setSort: v })}
+                    options={[{ v: 'name', label: '이름순' }, { v: 'old', label: '등록순' }, { v: 'new', label: '최신순' }]} />
+                  <Seg className="segments" small value={setView} onChange={v => saveSettings({ setView: v })}
+                    options={[{ v: 'card', label: '카드' }, { v: 'list', label: '목록' }]} />
+                </div>
+              </div>
+            )}
+
+            {sets.length === 0 ? (
+              <EmptyState pose={q ? 'confused' : 'sleep'}>
+                {q ? '검색 결과가 없습니다.' : '세트가 없습니다.'}
+              </EmptyState>
+            ) : (
+              <>
+                {groups.length > 1 && (
+                  <div className="mb-2 flex justify-end">
+                    <button
+                      className="inline-flex items-center gap-1 text-xs text-sub hover:text-ink px-2 py-1 rounded-md hover:bg-black/[0.04]"
+                      onClick={() => saveFolded(allFolded ? [] : foldable)}
+                    >
+                      {allFolded ? <ChevronsUpDown size={13} strokeWidth={1.5} /> : <ChevronsDownUp size={13} strokeWidth={1.5} />}
+                      {allFolded ? '모두 펼치기' : '모두 접기'}
+                    </button>
+                  </div>
+                )}
+                <div className="space-y-4">
+                  {groups.map((g) => {
+                    const open = !g.key || q !== '' || !folded.includes(g.key)
+                    const gWords = g.items.reduce((n, s) => n + words.filter((w) => w.setId === s.id).length, 0)
+                    return (
+                      <div key={g.key || 'all'}>
+                        {groups.length > 1 && (
+                          <div className="flex items-center gap-1">
+                            <button
+                              className="flex-1 min-w-0 flex items-center gap-2.5 px-1 py-2 text-left"
+                              onClick={() => saveFolded(folded.includes(g.key) ? folded.filter((k) => k !== g.key) : [...folded, g.key])}
+                              aria-expanded={open}
+                            >
+                              <ChevronDown size={16} strokeWidth={1.75} className={`text-zinc-400 shrink-0 transition-transform ${open ? '' : '-rotate-90'}`} />
+                              <span className="text-[13px] font-semibold tracking-wider px-2 py-0.5 rounded-md bg-accent-soft text-accent-ink tabular-nums shrink-0">{g.key || '기타'}</span>
+                              {gNames[g.key] && <span className="text-[15px] font-semibold text-ink truncate">{gNames[g.key]}</span>}
+                              <span className="text-xs text-sub tabular-nums shrink-0">세트 {g.items.length} · 단어 {gWords}</span>
+                              <span className="flex-1 h-px bg-black/[0.06]" />
+                            </button>
+                            {g.key && (
+                              <button className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-zinc-400 hover:text-ink hover:bg-black/[0.05] shrink-0" title="대분류 이름 지정" aria-label="대분류 이름 지정" onClick={() => renameGroup(g.key)}>
+                                <Pencil size={14} strokeWidth={1.5} />
+                              </button>
+                            )}
+                          </div>
+                        )}
+                        {open && (
+                          <div className={compact ? 'border-t' : 'flex flex-col gap-3'}>
+                            {g.items.map(renderSet)}
+                          </div>
+                        )}
+                      </div>
+                    )
+                  })}
+                </div>
+              </>
+            )}
+          </section>
+        </div>
       </div>
 
       {addSet && (

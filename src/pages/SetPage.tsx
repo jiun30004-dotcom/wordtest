@@ -1,14 +1,14 @@
 import { moveWords } from '../lib/wordTransfer'
 import { useRef, useState, useEffect } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Check, Pencil, Plus, Star, Trash2, Volume2 } from 'lucide-react'
+import { Check, ChevronLeft, MoreVertical, FolderInput, Pencil, Plus, Star, Trash2, Volume2 } from 'lucide-react'
 import { useStudyLog, weakWord } from '../lib/progress'
 import { db, useSettings } from '../db'
 import { speak } from '../lib/tts'
 import { startQuiz } from '../lib/quiz'
 import type { ID, Lang, Mode, Word } from '../types'
 import { Btn, Header, Modal, Seg, Toggle, inputCls } from '../components/ui'
-import { EmptyState } from '../components/Mascot'
+import { FolderIcon, LangBadge, SearchField } from '../components/Voku'
 import TestLauncher from '../components/TestLauncher'
 import type { Route } from '../App'
 
@@ -27,6 +27,7 @@ export default function SetPage({ id, go, focus }: { id: ID; focus?: ID; go: (r:
   const settings = useSettings()
   const log = useStudyLog()
   const isWeak = (w: Word) => weakWord(w, log)
+  const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<Filter>('all')
   const [editing, setEditing] = useState<ID | null>(null)
   const [showEx, setShowExState] = useState(() => localStorage.getItem('showExamples') !== '0')
@@ -40,7 +41,12 @@ export default function SetPage({ id, go, focus }: { id: ID; focus?: ID; go: (r:
 
   if (!set || !folder) return <Header title="…" onBack={() => go({ n: 'folders' })} />
 
-  const list = words.filter((w) => (filter === 'star' ? w.starred : filter === 'weak' ? isWeak(w) : true))
+  const term = query.trim().normalize().toLowerCase()
+  const list = words.filter(w => {
+    if (filter === 'star' && !w.starred) return false
+    if (filter === 'weak' && !isWeak(w)) return false
+    return !term || [w.foreign, w.korean].some(text => text.normalize().toLowerCase().includes(term))
+  })
   const pickedIds = list.filter((w) => picked.has(w.id!)).map((w) => w.id!)
   const run = async (ws: Word[], label: string, mode: Mode) => {
     if (!ws.length) return alert('해당하는 단어가 없습니다.')
@@ -53,11 +59,19 @@ export default function SetPage({ id, go, focus }: { id: ID; focus?: ID; go: (r:
 
   return (
     <>
-      <Header
-        title={set.name}
-        sub={`${folder.name} · 단어 ${words.length}`}
-        onBack={() => go({ n: 'folder', id: folder.id! })}
-        right={
+      <main className="max-w-5xl mx-auto px-4 md:px-5 py-5 md:py-7">
+        <header className="flex items-center gap-2 mb-5 md:mb-8">
+          <button className="h-11 text-sub" aria-label="폴더로 돌아가기" onClick={() => go({ n: 'folder', id: folder.id! })}>
+            <ChevronLeft />
+          </button>
+          <FolderIcon id={folder.id!} size={48} />
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2">
+              <h1 className="font-bold text-xl md:text-2xl break-words min-w-0">{set.name}</h1>
+              <LangBadge lang={folder.lang} />
+            </div>
+            <p className="text-xs text-sub break-words">{folder.name} · 단어 {words.length}</p>
+          </div>
           <Btn
             small
             ghost
@@ -70,137 +84,168 @@ export default function SetPage({ id, go, focus }: { id: ID; focus?: ID; go: (r:
             <Pencil size={16} strokeWidth={1.5} />
             <span className="hidden sm:inline">이름</span>
           </Btn>
-        }
-      />
-
-      <div className="max-w-4xl mx-auto px-5 sm:px-6 py-6 sm:py-8 space-y-6">
-        <TestLauncher words={words} allLabel="세트 전체 시험" onRun={run} onStudy={study} onDrill={drill} />
-
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <Seg
-            value={filter}
-            onChange={setFilter}
-            options={[
-              { v: 'all', label: <span className="tabular-nums">전체 {words.length}</span> },
-              {
-                v: 'star',
-                label: (
-                  <span className="inline-flex items-center gap-1 tabular-nums">
-                    <Star size={13} strokeWidth={1.5} className="text-amber-500" />
-                    별표만 {words.filter((w) => w.starred).length}
-                  </span>
-                ),
-              },
-              { v: 'weak', label: <span className="tabular-nums">취약 단어 {words.filter(isWeak).length}</span> },
-            ]}
-          />
-          <div className="flex items-center gap-3">
-            {hasEx && <Toggle small on={showEx} onChange={setShowEx} label="예문 보기" />}
-            {words.length > 0 && (
-              <Btn small onClick={() => (selecting ? exitSelect() : setSelecting(true))}>{selecting ? '선택 완료' : '선택'}</Btn>
-            )}
-          </div>
-        </div>
-
-        {moving && <MoveDialog source={id} lang={folder.lang} ids={moving}
-          close={() => setMoving(null)} done={() => { setMoving(null); exitSelect() }} />}
-        {selecting && (
-          <div className="flex flex-wrap items-center gap-2 rounded-xl bg-zinc-50 border border-black/[0.06] px-3 py-2">
-            <span className="text-sm text-sub tabular-nums mr-auto">{pickedIds.length}개 선택</span>
-            <Btn small ghost onClick={() => setPicked(pickedIds.length === list.length ? new Set() : new Set(list.map((w) => w.id!)))}>
-              {pickedIds.length === list.length && list.length > 0 ? '선택 해제' : '전체 선택'}
-            </Btn>
-            <Btn small primary disabled={!pickedIds.length} onClick={() => setMoving(pickedIds)}>선택 이동</Btn>
-            <Btn
-              small
-              danger
-              disabled={pickedIds.length === 0}
-              onClick={async () => {
-                if (!confirm(`선택한 단어 ${pickedIds.length}개를 삭제할까요? 되돌릴 수 없습니다.`)) return
-                await db.words.bulkDelete(pickedIds)
-                exitSelect()
-              }}
-            >
-              <Trash2 size={14} strokeWidth={1.5} />
-              <span>선택 삭제</span>
-            </Btn>
-          </div>
-        )}
-
-        <div className="flex flex-col gap-3">
-          {list.length > 0 ? (
-            <div className="rounded-2xl border border-black/[0.06] bg-white shadow-sm divide-y divide-black/[0.05] overflow-hidden">
-              {list.map((w) =>
-                editing === w.id ? (
-                  <EditRow key={w.id} w={w} onDone={() => setEditing(null)} />
-                ) : (
-                  <div
-                    key={w.id}
-                    ref={focus === w.id ? target : undefined}
-                    onClick={selecting ? () => toggle(w.id!) : undefined}
-                    className={`${focus === w.id ? "bg-accent-soft" : ""} pl-4 sm:pl-5 pr-2 py-3 ${selecting ? 'cursor-pointer' : ''} ${selecting && picked.has(w.id!) ? 'bg-accent/[0.06]' : ''}`}
-                  >
-                  <div className={`flex ${showEx && w.example ? 'items-start' : 'items-center'} gap-2 min-h-[32px]`}>
-                    {selecting && (
-                      <span className={`shrink-0 w-5 h-5 rounded-md border inline-flex items-center justify-center ${picked.has(w.id!) ? 'bg-accent border-accent text-white' : 'border-zinc-300 bg-white'} ${showEx && w.example ? 'mt-1' : ''}`}>
-                        {picked.has(w.id!) && <Check size={13} strokeWidth={2.5} />}
-                      </span>
-                    )}
-                    <div className={`flex-1 min-w-0 sm:grid sm:grid-cols-2 ${showEx && w.example ? 'sm:items-start' : 'sm:items-center'}`}>
-                      <div className="flex items-center gap-2 min-w-0 sm:pr-5">
-                        <span className="font-medium text-[21px] leading-snug text-ink break-words min-w-0">{w.foreign}</span>
-                        {w.wrongCount > 0 && (
-                          <span className={`shrink-0 text-[12px] font-medium px-1.5 py-0.5 rounded-md tabular-nums ${isWeak(w) ? 'bg-red-50 text-bad' : 'bg-[#F1F3F5] text-sub'}`}>
-                            오답 {w.wrongCount}
-                          </span>
-                        )}
-                      </div>
-                      <div className="mt-0.5 sm:mt-0 min-w-0 sm:self-stretch sm:border-l sm:border-black/[0.06] sm:pl-5">
-                        <div className="text-[20px] leading-snug text-zinc-500 sm:text-zinc-600 break-words">{w.korean}</div>
-                        {!selecting && <button className="text-xs text-accent-brand py-1" onClick={() => go({ n: 'records', view: 'word', id: w.id })}>학습 이력 ›</button>}
-                        {!selecting && <button className="text-xs text-accent-brand py-1 ml-4" onClick={() => setMoving([w.id!])}>이동</button>}
-                        {showEx && w.example && <Example w={w} className="hidden sm:block mt-1.5" />}
-                      </div>
-                    </div>
-                    <div className={`flex items-center shrink-0 ${showEx && w.example ? '-my-1' : ''} ${selecting ? 'hidden' : ''}`}>
-                      <button
-                        className="w-9 h-9 rounded-lg inline-flex items-center justify-center hover:bg-black/[0.04] transition-colors"
-                        title="별표"
-                        aria-label="별표"
-                        onClick={() => db.words.update(w.id!, { starred: w.starred ? 0 : 1 })}
-                      >
-                        <Star size={16} strokeWidth={1.5} className={w.starred ? 'text-amber-500 fill-amber-500' : 'text-zinc-300'} />
-                      </button>
-                      <button
-                        className="w-9 h-9 rounded-lg inline-flex items-center justify-center text-sub hover:text-ink hover:bg-black/[0.04] transition-colors"
-                        title="발음"
-                        aria-label="발음"
-                        onClick={() => speak(w.foreign, w.lang, settings.enVoice)}
-                      >
-                        <Volume2 size={16} strokeWidth={1.5} />
-                      </button>
-                      <button
-                        className="w-9 h-9 rounded-lg inline-flex items-center justify-center text-sub hover:text-ink hover:bg-black/[0.04] transition-colors"
-                        title="수정"
-                        aria-label="수정"
-                        onClick={() => setEditing(w.id!)}
-                      >
-                        <Pencil size={15} strokeWidth={1.5} />
-                      </button>
-                    </div>
-                  </div>
-                  {showEx && w.example && <Example w={w} className="sm:hidden mt-1.5 pr-2" />}
-                  </div>
-                ),
-              )}
+        </header>
+        <div className="grid gap-5 md:grid-cols-[minmax(280px,0.85fr)_minmax(0,1.15fr)] items-start">
+          <section className="min-w-0 md:sticky md:top-5">
+            <h2 className="hidden md:block text-lg font-bold mb-3">세트 학습</h2>
+            <TestLauncher folderLayout words={words} allLabel="세트 전체 시험" onRun={run} onStudy={study} onDrill={drill} />
+          </section>
+          <section className="min-w-0 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-lg font-bold">단어 <span className="text-sm text-sub">{list.length}</span></h2>
+              <div className="flex items-center gap-3">
+                {hasEx && <Toggle small on={showEx} onChange={setShowEx} label="예문 보기" />}
+                {words.length > 0 && (
+                  <Btn small onClick={() => (selecting ? exitSelect() : setSelecting(true))}>{selecting ? '선택 완료' : '선택'}</Btn>
+                )}
+              </div>
             </div>
-          ) : (
-            <EmptyState>
-              표시할 단어가 없습니다.
-            </EmptyState>
-          )}
-          <QuickAdd set={set} lang={folder.lang} />
+
+            {words.length > 0 && <SearchField label="세트에서 단어 또는 뜻 검색" value={query} onChange={setQuery} />}
+            <Seg className="segments" small
+              value={filter}
+              onChange={setFilter}
+              options={[
+                { v: 'all', label: `전체 ${words.length}` },
+                { v: 'star', label: `별표 ${words.filter(w => w.starred).length}` },
+                { v: 'weak', label: `취약 단어 ${words.filter(isWeak).length}` },
+              ]}
+            />
+            {moving && <MoveDialog source={id} lang={folder.lang} ids={moving}
+              close={() => setMoving(null)} done={() => { setMoving(null); exitSelect() }} />}
+            {selecting && (
+              <div className="flex flex-wrap items-center gap-2 rounded-xl bg-zinc-50 border border-black/[0.06] px-3 py-2">
+                <span className="text-sm text-sub tabular-nums mr-auto">{pickedIds.length}개 선택</span>
+                <Btn small ghost onClick={() => setPicked(pickedIds.length === list.length ? new Set() : new Set(list.map((w) => w.id!)))}>
+                  {pickedIds.length === list.length && list.length > 0 ? '선택 해제' : '전체 선택'}
+                </Btn>
+                <Btn small primary disabled={!pickedIds.length} onClick={() => setMoving(pickedIds)}>선택 이동</Btn>
+                <Btn
+                  small
+                  danger
+                  disabled={pickedIds.length === 0}
+                  onClick={async () => {
+                    if (!confirm(`선택한 단어 ${pickedIds.length}개를 삭제할까요? 되돌릴 수 없습니다.`)) return
+                    await db.words.bulkDelete(pickedIds)
+                    exitSelect()
+                  }}
+                >
+                  <Trash2 size={14} strokeWidth={1.5} />
+                  <span>선택 삭제</span>
+                </Btn>
+              </div>
+            )}
+
+            <div className="flex flex-col gap-3">
+              {list.length > 0 ? (
+                <div className="border-y divide-y">
+                  {list.map((w) =>
+                    editing === w.id ? (
+                      <EditRow key={w.id} w={w} onDone={() => setEditing(null)} />
+                    ) : (
+                      <div
+                        key={w.id}
+                        ref={focus === w.id ? target : undefined}
+                        role={selecting ? 'checkbox' : undefined}
+                        aria-checked={selecting ? picked.has(w.id!) : undefined}
+                        tabIndex={selecting ? 0 : undefined}
+                        onKeyDown={selecting ? e => {
+                          if (e.key === ' ' || e.key === 'Enter') {
+                            e.preventDefault()
+                            toggle(w.id!)
+                          }
+                        } : undefined}
+                        onClick={selecting ? () => toggle(w.id!) : undefined}
+                        className={`${focus === w.id ? "bg-accent-soft" : ""} px-1 py-3 ${selecting ? 'cursor-pointer' : ''} ${selecting && picked.has(w.id!) ? 'bg-accent-soft' : ''}`}
+                      >
+                        <div className={`flex ${showEx && w.example ? 'items-start' : 'items-center'} gap-2 min-h-[32px]`}>
+                          {selecting && (
+                            <span className={`shrink-0 w-5 h-5 rounded-md border inline-flex items-center justify-center ${picked.has(w.id!) ? 'bg-accent border-accent text-white' : 'border-zinc-300 bg-white'} ${showEx && w.example ? 'mt-1' : ''}`}>
+                              {picked.has(w.id!) && <Check size={13} strokeWidth={2.5} />}
+                            </span>
+                          )}
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center gap-2 min-w-0 flex-wrap">
+                              <span className="font-semibold text-[17px] leading-snug text-ink break-words min-w-0">{w.foreign}</span>
+                              {w.wrongCount > 0 && (
+                                <span className={`shrink-0 text-[12px] font-medium px-1.5 py-0.5 rounded-md tabular-nums ${isWeak(w) ? 'bg-red-50 text-bad' : 'bg-[#F1F3F5] text-sub'}`}>
+                                  오답 {w.wrongCount}
+                                </span>
+                              )}
+                            </div>
+                            <div className="mt-0.5 min-w-0">
+                              <div className="text-sm text-sub break-words">{w.korean}</div>
+                            </div>
+                          </div>
+                          <div className={`flex items-center shrink-0 self-start -my-1 ${selecting ? 'hidden' : ''}`}>
+                            <button
+                              className="w-11 h-11 rounded-lg inline-flex items-center justify-center hover:bg-black/[0.04] transition-colors"
+                              title="별표"
+                              aria-label="별표" aria-pressed={!!w.starred}
+                              onClick={() => db.words.update(w.id!, { starred: w.starred ? 0 : 1 })}
+                            >
+                              <Star size={16} strokeWidth={1.5} className={w.starred ? 'favorite-star' : 'text-zinc-300'} />
+                            </button>
+                            <button
+                              className="w-11 h-11 rounded-lg inline-flex items-center justify-center text-sub hover:text-ink hover:bg-black/[0.04] transition-colors"
+                              title="발음"
+                              aria-label="발음"
+                              onClick={() => speak(w.foreign, w.lang, settings.enVoice)}
+                            >
+                              <Volume2 size={16} strokeWidth={1.5} />
+                            </button>
+                            {!selecting && (
+                              <WordActions word={w} onMove={() => setMoving([w.id!])} onEdit={() => setEditing(w.id!)} />
+                            )}
+                          </div>
+                        </div>
+                        {showEx && w.example && <Example w={w} className="mt-2 pl-3 border-l-2 border-purple-200" />}
+                      </div>
+                    ),
+                  )}
+                </div>
+              ) : (
+                <div className="text-center py-4 text-sm text-sub">
+                  <img src="./voku/master.png" alt="" className="w-16 mx-auto mb-2" />
+                  {term ? '검색 결과가 없어요' : words.length ? '조건에 맞는 단어가 없어요' : '첫 단어를 추가해 보세요'}
+                </div>
+              )}
+              <QuickAdd set={set} lang={folder.lang} />
+            </div>
+          </section>
         </div>
+      </main>
+    </>
+  )
+}
+
+function WordActions({ word, onMove, onEdit }: { word: Word; onMove: () => void; onEdit: () => void }) {
+  const menuId = `word-actions-${word.id}`
+  const item = "flex items-center gap-3 w-full px-3 h-11 rounded-lg text-sm hover:bg-zinc-100"
+  return (
+    <>
+      <button
+        className="w-11 h-11 rounded-lg inline-flex items-center justify-center text-sub hover:bg-black/[0.04]"
+        aria-label={`${word.foreign} 더보기`}
+        popoverTarget={menuId}
+        onClick={(e) => {
+          const rect = e.currentTarget.getBoundingClientRect()
+          const menu = document.getElementById(menuId)!
+          menu.style.right = `${window.innerWidth - rect.right}px`
+          const above = window.innerHeight - rect.bottom < 110
+          menu.style.top = above ? 'auto' : `${rect.bottom}px`
+          menu.style.bottom = above ? `${window.innerHeight - rect.top}px` : 'auto'
+        }}
+      >
+        <MoreVertical size={18} />
+      </button>
+      <div id={menuId} popover="auto" className="fixed inset-auto m-0 w-32 rounded-xl border border-black/10 bg-white p-1 text-ink shadow-sm">
+        <button className={item} popoverTarget={menuId} popoverTargetAction="hide" onClick={onMove}>
+          <FolderInput size={16} /> 이동
+        </button>
+        <button className={item} popoverTarget={menuId} popoverTargetAction="hide" onClick={onEdit}>
+          <Pencil size={16} /> 수정
+        </button>
       </div>
     </>
   )
@@ -241,10 +286,10 @@ function QuickAdd({ set, lang }: { set: { id?: ID; folderId: ID }; lang: 'es' | 
     setF(''); setK(''); fr.current?.focus()
   }
   return (
-    <div className="rounded-2xl border border-dashed border-black/[0.12] bg-white/70 p-2.5 flex items-center gap-2 transition-colors focus-within:border-accent-brand focus-within:bg-white">
+    <div className="flex items-center gap-2">
       <input
         ref={fr}
-        className="flex-1 min-w-0 h-10 px-3.5 rounded-xl bg-[#F1F3F5]/80 text-sm text-ink placeholder:text-zinc-400 focus:bg-[#F1F3F5] transition-colors"
+        className="flex-1 min-w-0 h-11 px-2 rounded-xl bg-surface text-[16px] placeholder:text-xs focus:ring-2 focus:ring-purple-300"
         placeholder="단어 빠른 추가"
         value={f}
         onChange={(e) => setF(e.target.value)}
@@ -254,25 +299,25 @@ function QuickAdd({ set, lang }: { set: { id?: ID; folderId: ID }; lang: 'es' | 
       />
       <input
         data-k
-        className="flex-1 min-w-0 h-10 px-3.5 rounded-xl bg-[#F1F3F5]/80 text-sm text-ink placeholder:text-zinc-400 focus:bg-[#F1F3F5] transition-colors"
+        className="flex-1 min-w-0 h-11 px-2 rounded-xl bg-surface text-[16px] placeholder:text-xs focus:ring-2 focus:ring-purple-300"
         placeholder="뜻"
         value={k}
         onChange={(e) => setK(e.target.value)}
         onKeyDown={(e) => e.key === 'Enter' && add()}
       />
-      <Btn small primary onClick={add}>
+      <button className="action primary" onClick={add}>
         <Plus size={15} strokeWidth={1.5} />
         <span>추가</span>
-      </Btn>
+      </button>
     </div>
   )
 }
 
 function Example({ w, className = '' }: { w: Word; className?: string }) {
   return (
-    <div className={`text-[16px] leading-snug break-words ${className}`}>
+    <div className={`text-xs leading-relaxed break-words ${className}`}>
       <div className="text-zinc-600">{w.example}</div>
-      {w.exampleKo && <div className="text-zinc-400 mt-0.5 break-keep">{w.exampleKo}</div>}
+      {w.exampleKo && <div className="text-sub mt-0.5">{w.exampleKo}</div>}
     </div>
   )
 }

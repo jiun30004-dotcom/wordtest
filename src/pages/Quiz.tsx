@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Check, ChevronLeft, ChevronRight, Eraser, LogOut, Maximize2, Pen, Star, Triangle, Undo2, Volume2, X } from 'lucide-react'
 import { db, saveSettings, useSettings } from '../db'
 import { gradeTyping } from '../lib/grader'
-import { buildItems, dirFor, promptAnswer, shuffleArr } from '../lib/quiz'
+import { dirFor, promptAnswer, shuffleArr } from '../lib/quiz'
 import { speak } from '../lib/tts'
 import { complete, saveDraft } from '../lib/records'
 import type { ID, Direction, InputKind, QuizSession, Res, Settings, Stroke, Word } from '../types'
@@ -15,6 +15,7 @@ interface Q {
   words: Map<ID, Word>
   settings: Settings
   tool: 'pen' | 'eraser'
+  setTool: (tool: 'pen' | 'eraser') => void
   accept: (t: string) => boolean
   setInk: (i: number, st: Stroke[]) => void
   setTyped: (i: number, v: string) => void
@@ -79,7 +80,7 @@ export default function Quiz({ go }: { go: (r: Route) => void }) {
     if (!s) return null
     const upd = (fn: (p: QuizSession) => QuizSession) => setS((prev) => (prev ? fn(prev) : prev))
     return {
-      s, words, settings, tool, accept, patch,
+      s, words, settings, tool, setTool, accept, patch,
       setInk: (i, st) => { lastCell.current = i; upd((p) => ({ ...p, ink: { ...p.ink, [i]: st } })) },
       setTyped: (i, v) => upd((p) => ({ ...p, typed: { ...p.typed, [i]: v } })),
       clearCell: (i) => upd((p) => ({ ...p, ink: { ...p.ink, [i]: [] }, typed: { ...p.typed, [i]: '' } })),
@@ -169,27 +170,24 @@ export default function Quiz({ go }: { go: (r: Route) => void }) {
     const st = s.ink[i] ?? []
     if (st.length && !s.rev[i]) q.setInk(i, st.slice(0, -1))
   }
-  const exit = () => {
-    localStorage.removeItem('inQuiz')
-    go(s.back ?? { n: 'home' })
-  }
-
+  const mode = { sheet: 'test', focus: 'writing', tts: 'listening' }[s.mode]
   return (
-    <div className="fixed inset-0 flex flex-col bg-[#F7F8FA] safe-t safe-b noselect">
-      <div className="shrink-0 bg-white">
-        <div className="flex items-center gap-2 px-4 h-13 py-2">
+    <div className="voku exam fixed inset-0 flex flex-col safe-t safe-b noselect">
+      <div className="shrink-0">
+        <div className="flex items-center gap-1 md:gap-2 px-3 md:px-4 py-1">
           <button
-            className="h-10 pl-1.5 pr-3 -ml-2 shrink-0 whitespace-nowrap rounded-lg inline-flex items-center gap-0.5 text-sm text-sub hover:text-ink hover:bg-black/[0.05] transition-colors"
+            className="h-10 pl-1.5 pr-1 md:pr-3 -ml-2 shrink-0 whitespace-nowrap rounded-lg inline-flex items-center gap-0.5 text-sm text-sub hover:text-ink hover:bg-black/[0.05] transition-colors"
             onClick={q.askExit}
             title="나가기 (임시저장됨)"
             aria-label="나가기"
           >
             <ChevronLeft size={20} strokeWidth={1.5} />
-            <span>나가기</span>
+            <span className="hidden md:inline">나가기</span>
           </button>
-          <div className="min-w-0 flex-1 font-semibold text-[17px] tracking-tight text-ink truncate">{s.title}</div>
+          <img src={`./voku/mode_${mode}.png`} width={28} alt="" />
+          <div className="min-w-0 flex-1 font-semibold text-sm md:text-base tracking-tight text-ink truncate" title={s.title}>{s.title}</div>
           {s.input === 'pen' && (
-            <div className="sm:hidden ml-auto flex items-center gap-0.5 shrink-0">
+            <div className="md:hidden ml-auto flex items-center gap-0.5 shrink-0">
               <Seg
                 small
                 value={tool}
@@ -208,14 +206,14 @@ export default function Quiz({ go }: { go: (r: Route) => void }) {
               </button>
             </div>
           )}
-          <div className={`${s.input === 'pen' ? 'sm:ml-auto' : 'ml-auto'} shrink-0 text-xs font-medium text-sub tabular-nums px-2 py-1 rounded-md bg-[#F1F3F5]`}>
+          <div className={`${s.input === 'pen' ? 'sm:ml-auto' : 'ml-auto'} shrink-0 text-xs font-medium tabular-nums px-2 py-1 rounded-md bg-accent-soft text-accent`}>
             {doneCount} / {s.items.length}
           </div>
         </div>
-        <div className="h-[3px] bg-accent-soft">
-          <div className="h-[3px] bg-accent-brand transition-all duration-300" style={{ width: `${pct}%` }} />
+        <div className="h-1.5 mx-4 rounded-full overflow-hidden bg-accent-soft">
+          <div className="h-full rounded-full bg-accent-brand transition-all duration-300" style={{ width: `${pct}%` }} />
         </div>
-        <div className="flex items-center gap-2 px-4 py-2.5 border-b border-black/[0.06] overflow-x-auto no-scrollbar">
+        <div className="exam-tools flex items-center gap-2 px-3 py-2 overflow-x-auto no-scrollbar">
           <Seg
             small
             disabled={s.mode === 'tts'}
@@ -226,34 +224,29 @@ export default function Quiz({ go }: { go: (r: Route) => void }) {
           <Toggle small on={s.shuffle} onChange={(v) => reflow(s.direction, v)} label="순서 섞기" shortLabel="섞기" />
           <Seg small value={s.input} onChange={setInput} options={[{ v: 'pen', label: '필기' }, { v: 'type', label: '타이핑' }]} />
           {s.input === 'pen' && (
-            <div className="hidden sm:flex ml-auto pl-2 items-center gap-1.5 shrink-0">
-              <Seg
-                small
-                value={tool}
-                onChange={setTool}
-                options={[
-                  { v: 'pen', label: <span className="inline-flex items-center gap-1"><Pen size={12} strokeWidth={1.5} />펜</span> },
-                  { v: 'eraser', label: <span className="inline-flex items-center gap-1"><Eraser size={12} strokeWidth={1.5} />지우개</span> },
-                ]}
-              />
-              <Seg
-                small
-                value={settings.penSize}
-                onChange={(v) => saveSettings({ penSize: v })}
-                options={(['s', 'm', 'l'] as const).map((v) => ({
-                  v,
-                  label: <span aria-label={{ s: '가늘게', m: '보통', l: '굵게' }[v]} className="inline-flex w-4 justify-center"><span className="rounded-full bg-current" style={{ width: PEN_SIZES[v] + 2, height: PEN_SIZES[v] + 2 }} /></span>,
-                }))}
-              />
-              <Btn small ghost onClick={undo} title="되돌리기">
-                <Undo2 size={14} strokeWidth={1.5} />
-                <span>되돌리기</span>
-              </Btn>
-            </div>
+            <div className="hidden md:block ml-auto"><PenTools q={q} undo={undo} /></div>
           )}
         </div>
       </div>
       {s.mode === 'sheet' ? <Sheet q={q} wide={wide} /> : <Focus q={q} />}
+    </div>
+  )
+}
+
+function PenTools({ q, undo }: { q: Q; undo: () => void }) {
+  return (
+    <div className="pen-tools flex items-center gap-1.5">
+      <Seg small value={q.tool} onChange={q.setTool} options={[
+        { v: 'pen', label: <span className="flex gap-1 items-center"><Pen size={15} />펜</span> },
+        { v: 'eraser', label: <span className="flex gap-1 items-center"><Eraser size={15} />지우개</span> },
+      ]} />
+      <Seg small value={q.settings.penSize} onChange={v => saveSettings({ penSize: v })}
+        options={(['s', 'm', 'l'] as const).map(v => ({
+          v, label: <span aria-label={{ s: '가늘게', m: '보통', l: '굵게' }[v]} className="grid w-4 place-items-center">
+            <span className="rounded-full bg-current" style={{ width: PEN_SIZES[v] + 2, height: PEN_SIZES[v] + 2 }} />
+          </span>,
+        }))} />
+      <button aria-label="되돌리기" title="되돌리기" className="grid place-items-center w-10 h-11 text-accent" onClick={undo}><Undo2 size={18} /></button>
     </div>
   )
 }
@@ -289,7 +282,7 @@ function AnswerArea({ idx, q, className = '', big, onEnter, zoom = 1, onZoom }: 
     : answer
   const mark = (
     <span className="w-6 h-6 inline-flex items-center justify-center">
-      {res === 'o' && <Check size={16} strokeWidth={2.25} className="text-emerald-600" />}
+      {res === 'o' && <Check size={16} strokeWidth={2.25} className="text-accent" />}
       {res === 'p' && <Triangle size={14} strokeWidth={1.75} className="text-amber-500" />}
       {res === 'x' && <X size={16} strokeWidth={2.25} className={blank ? 'text-zinc-400' : 'text-bad'} />}
     </span>
@@ -320,7 +313,7 @@ function AnswerArea({ idx, q, className = '', big, onEnter, zoom = 1, onZoom }: 
       )}
       {!revealed && onZoom && (
         <button
-          className="absolute bottom-1 left-1 w-7 h-7 rounded-md inline-flex items-center justify-center text-zinc-300 hover:text-sub hover:bg-black/[0.05] z-10 transition-colors"
+          className="absolute bottom-0 left-0 w-8 h-8 rounded-md inline-flex items-center justify-center text-sub hover:text-sub hover:bg-black/[0.05] z-10 transition-colors"
           title="칸 확대"
           aria-label="칸 확대"
           onClick={(e) => { const r = e.currentTarget.closest('[data-cell]')!.getBoundingClientRect(); onZoom(r.width / r.height, r.width) }}
@@ -354,7 +347,7 @@ function AnswerArea({ idx, q, className = '', big, onEnter, zoom = 1, onZoom }: 
             <>
               {/* 타이핑이 정답과 똑같으면 작은 정답은 생략 */}
               {typed.trim() !== answer.trim() && (
-                <div className={`absolute right-2 bottom-1 max-w-[70%] truncate text-emerald-700/80 pointer-events-none ${big ? 'text-base' : 'text-[13px]'}`}>{answerText}</div>
+                <div className={`absolute right-2 bottom-1 max-w-[70%] truncate text-accent pointer-events-none ${big ? 'text-base' : 'text-[13px]'}`}>{answerText}</div>
               )}
             </>
           ) : (
@@ -401,14 +394,14 @@ function Sheet({ q, wide }: { q: Q; wide: boolean }) {
   const [zoomed, setZoomed] = useState<{ idx: number; aspect: number; width: number } | null>(null)
   const [ref, size] = useSize<HTMLDivElement>()
   const N = s.items.length
-  const per = wide ? 2 : 1 // 아이패드 4칸(단어|뜻|단어|뜻), 아이폰 2칸
+  const per = wide && size.h >= 440 ? 2 : 1 // 아이패드 4칸(단어|뜻|단어|뜻), 아이폰 2칸
   const HDR = 34
-  const avail = Math.max(160, size.h - HDR - 16)
-  const maxRows = wide ? clamp(Math.floor(avail / 60), 10, 12) : clamp(Math.floor(avail / 64), 6, 8)
+  const avail = Math.max(68, size.h - HDR - 14)
+  const maxRows = clamp(Math.floor(avail / (wide ? 80 : 74)), 1, wide ? 12 : 8)
   const perPage = maxRows * per
   // 한 페이지에 다 들어가면 빈 행 없이 필요한 만큼만
   const rows = N <= perPage ? Math.ceil(N / per) : maxRows
-  const rowH = clamp(Math.floor(avail / rows), 40, wide ? 72 : 84)
+  const rowH = clamp(Math.floor(avail / rows), 68, wide ? 110 : 100)
   const start = Math.floor(s.pos / perPage) * perPage
   const pages = Math.ceil(N / perPage)
   const page = start / perPage
@@ -426,12 +419,12 @@ function Sheet({ q, wide }: { q: Q; wide: boolean }) {
   const cell = 'border-b border-r border-black/[0.06]'
   return (
     <>
-      <div ref={ref} className="flex-1 min-h-0 px-4 py-3">
+      <div ref={ref} className="flex-1 min-h-0 px-3 md:px-4 pb-3 overflow-auto">
         <div className="rounded-2xl border border-black/[0.06] bg-white shadow-sm overflow-hidden">
           <div style={{ display: 'grid', gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gridTemplateRows: `${HDR}px repeat(${rows}, ${rowH}px)` }}>
             {/* 헤더 */}
             {Array.from({ length: cols }, (_, c) => (
-              <div key={`h${c}`} className={`${cell} bg-[#F7F8FA] text-xs font-medium text-sub flex items-center justify-center`}>
+              <div key={`h${c}`} className={`${cell} bg-accent-soft text-xs font-semibold text-accent flex items-center justify-center`}>
                 {c % 2 === 0 ? '단어' : '뜻'}
               </div>
             ))}
@@ -444,8 +437,8 @@ function Sheet({ q, wide }: { q: Q; wide: boolean }) {
                 const { prompt } = promptAnswer(it, w, s.mode)
                 const revealed = !!s.rev[i]
                 const promptCell = (
-                  <div key={`p${i}`} className={`${cell} relative bg-white flex items-center justify-center px-2.5 text-center text-ink ${it.dir === 'f2k' ? 'font-medium' : ''}`}>
-                    <span className={`leading-tight line-clamp-3 ${prompt.length > 18 ? 'text-base' : 'text-lg'}`}>{prompt}</span>
+                  <div key={`p${i}`} className={`${cell} relative bg-surface flex items-center justify-center px-2 pt-4 text-center text-ink ${it.dir === 'f2k' ? 'font-medium' : ''}`}>
+                    <span className={`leading-tight break-words min-w-0 max-h-full overflow-auto ${prompt.length > 18 ? 'text-xs' : 'text-[16px] font-semibold'}`}>{prompt}</span>
                     <div className="absolute top-0.5 right-0.5 flex">
                       {revealed && (
                         <IconBtn label="발음" onClick={() => q.say(w)}>
@@ -453,7 +446,7 @@ function Sheet({ q, wide }: { q: Q; wide: boolean }) {
                         </IconBtn>
                       )}
                       <IconBtn label="별표" on={!!w?.starred} onClick={() => w && q.toggleStar(w.id!)}>
-                        <Star size={14} strokeWidth={1.5} className={w?.starred ? 'text-amber-500 fill-amber-500' : 'text-zinc-300'} />
+                        <Star size={14} strokeWidth={1.5} className={w?.starred ? 'favorite-star' : 'text-zinc-300'} />
                       </IconBtn>
                     </div>
                   </div>
@@ -467,7 +460,7 @@ function Sheet({ q, wide }: { q: Q; wide: boolean }) {
           </div>
         </div>
       </div>
-      <div className="shrink-0 flex items-center gap-2 px-4 py-2.5 bg-white border-t border-black/[0.06]">
+      <div className="exam-nav shrink-0 flex items-center gap-2 px-3 py-2 bg-white border-t border-black/[0.06]">
         <Btn small title="나가기" className="shrink-0" onClick={q.askExit}><LogOut size={15} strokeWidth={1.5} /><span className="hidden sm:inline">나가기</span></Btn>
         {pages > 1 && (<>
         <Btn small title="이전 페이지" className="shrink-0" disabled={page === 0} onClick={() => goto(page - 1)}>
@@ -517,12 +510,17 @@ function ZoomCell({ q, z, start, count, onChange }: {
   const canPrev = z.idx > start && !s.rev[z.idx - 1]
   const canNext = z.idx < start + count - 1 && !s.rev[z.idx + 1]
   return (
-    <div className="fixed inset-0 z-40 bg-black/35 flex items-center justify-center p-3" onClick={() => onChange(null)}>
-      <div className="flex flex-col items-center gap-3 max-w-full" onClick={(e) => e.stopPropagation()}>
-        <div className="text-center text-white text-2xl font-semibold tracking-tight drop-shadow">{prompt}</div>
-        <div className="rounded-2xl overflow-hidden border border-black/[0.08] shadow-xl" style={{ width, height }}>
+    <div className="fixed inset-0 z-40 bg-[#24232C]/50 flex overflow-auto p-3" onClick={() => onChange(null)}>
+      <div className="m-auto flex flex-col items-center gap-3 max-w-full" onClick={(e) => e.stopPropagation()}>
+        <div className="text-center text-white text-2xl font-semibold tracking-tight break-words max-w-full">{prompt}</div>
+        <div className="rounded-2xl overflow-hidden border border-black/[0.08] bg-white" style={{ width, height }}>
           <AnswerArea key={z.idx} idx={z.idx} q={q} big zoom={width / z.width} className="w-full h-full" onEnter={() => move(1)} />
         </div>
+        {s.input === 'pen' && (
+          <div className="bg-white rounded-xl px-1">
+            <PenTools q={q} undo={() => q.setInk(z.idx, (s.ink[z.idx] ?? []).slice(0, -1))} />
+          </div>
+        )}
         <div className="flex items-center gap-2">
           <Btn small disabled={!canPrev} onClick={() => move(-1)}><ChevronLeft size={15} strokeWidth={1.5} /><span>이전 칸</span></Btn>
           <Btn small onClick={() => onChange(null)}><X size={15} strokeWidth={1.5} /><span>닫기</span></Btn>
@@ -570,19 +568,19 @@ function Focus({ q }: { q: Q }) {
   })
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col gap-4 p-5 sm:p-6 max-w-4xl w-full mx-auto">
+    <div className="exam-focus flex-1 min-h-0 flex flex-col gap-3 px-3 pb-3 md:px-5 md:pb-5 max-w-4xl w-full mx-auto overflow-auto">
       {tts ? (
-        <div className="shrink-0 flex flex-col items-center gap-3.5 py-2">
+        <div className="exam-prompt shrink-0 flex flex-col items-center gap-2 py-4 md:py-6 rounded-2xl bg-accent-soft">
           <div className="flex gap-2.5">
             <button
-              className="h-13 py-3 px-6 rounded-xl bg-accent text-white text-[17px] font-medium shadow-sm hover:bg-accent-hover active:bg-accent-press inline-flex items-center gap-2 transition-all"
+              className="py-3 px-4 rounded-xl bg-accent text-white text-sm font-semibold hover:bg-accent-hover active:bg-accent-press inline-flex items-center gap-2 transition-all"
               onClick={() => q.say(w)}
             >
               <Volume2 size={18} strokeWidth={1.5} />
               <span>발음 듣기</span>
             </button>
             <button
-              className="h-13 py-3 px-5 rounded-xl bg-white border border-black/[0.06] text-ink text-[17px] font-medium shadow-sm hover:bg-zinc-50 active:bg-zinc-100 inline-flex items-center gap-2 transition-all"
+              className="py-3 px-4 rounded-xl bg-white border border-black/[0.06] text-ink text-sm font-semibold hover:bg-zinc-50 active:bg-zinc-100 inline-flex items-center gap-2 transition-all"
               onClick={() => q.say(w, 0.7)}
             >
               0.7x 느리게
@@ -591,21 +589,18 @@ function Focus({ q }: { q: Q }) {
           {revealed && <div className="text-sm text-sub">{w?.korean}</div>}
         </div>
       ) : (
-        <div className="shrink-0 text-center py-4">
+        <div className="exam-prompt shrink-0 text-center p-4 md:p-6 rounded-2xl bg-accent-soft">
           <div className="text-xs font-medium text-sub mb-1.5">{it.dir === 'f2k' ? '단어' : '뜻'}</div>
-          <div className="text-4xl font-semibold tracking-tight text-ink leading-tight break-words">{prompt}</div>
+          <div className="text-2xl md:text-3xl font-bold leading-tight break-words">{prompt}</div>
         </div>
       )}
 
       {tts && (
-        <div className="shrink-0 -mb-2 flex flex-wrap items-center justify-end gap-2">
-          {w?.lang === 'en' && (
-            <Seg small value={q.settings.enVoice} onChange={(v) => saveSettings({ enVoice: v })} options={[{ v: 'en-GB', label: 'en-GB' }, { v: 'en-US', label: 'en-US' }]} />
-          )}
+        <div className="exam-voice shrink-0 flex flex-wrap items-center justify-center gap-2">
           <Toggle small on={s.ttsAuto} onChange={(v) => { q.patch({ ttsAuto: v }); saveSettings({ ttsAuto: v }) }} label="발음 자동 재생" />
         </div>
       )}
-      <AnswerArea idx={i} q={q} big className="flex-1 min-h-[160px] rounded-2xl border border-black/[0.06] shadow-sm" onEnter={enter} />
+      <AnswerArea idx={i} q={q} big className="exam-paper flex-1 min-h-[160px] rounded-2xl border border-[#DCD4EE]" onEnter={enter} />
 
       {revealed && w?.example && (
         <div className="shrink-0 text-center leading-snug px-2">
@@ -614,9 +609,9 @@ function Focus({ q }: { q: Q }) {
         </div>
       )}
 
-      <div className="shrink-0 flex flex-wrap items-center gap-2">
-        <Btn onClick={q.askExit} aria-label="나가기"><LogOut size={16} strokeWidth={1.5} /></Btn>
-        <Btn disabled={i === 0} onClick={() => q.patch({ pos: i - 1 })} aria-label="이전">
+      <div className="exam-nav shrink-0 flex flex-wrap items-center gap-2">
+        <Btn title="나가기" onClick={q.askExit} aria-label="나가기"><LogOut size={16} strokeWidth={1.5} /></Btn>
+        <Btn disabled={i === 0} onClick={() => q.patch({ pos: i - 1 })} title="이전">
           <ChevronLeft size={18} strokeWidth={1.5} />
         </Btn>
         <button
@@ -624,7 +619,7 @@ function Focus({ q }: { q: Q }) {
           onClick={() => w && q.toggleStar(w.id!)}
           aria-label="별표"
         >
-          <Star size={18} strokeWidth={1.5} className={w?.starred ? 'text-amber-500 fill-amber-500' : 'text-zinc-300'} />
+          <Star size={18} strokeWidth={1.5} className={w?.starred ? 'favorite-star' : 'text-zinc-300'} />
         </button>
         {!tts && (
           <button

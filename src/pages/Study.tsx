@@ -189,7 +189,7 @@ export default function Study({ go, ids, title, back }: { go: (r: Route) => void
             onClick={toggleStar}
             aria-label="별표"
           >
-            <Star size={18} strokeWidth={1.5} className={w.starred ? 'text-amber-500 fill-amber-500' : 'text-zinc-300'} />
+            <Star size={18} strokeWidth={1.5} className={w.starred ? 'favorite-star' : 'text-zinc-300'} />
           </button>
           <div className="ml-auto">
             <Btn primary onClick={next}>
