@@ -1,4 +1,4 @@
-import { db, fixedId, getSettings, registerSampleWords, sampleWordIdByIndex, saveSettings, SAMPLE } from './db'
+import { db, fixedId, registerSampleWords, sampleWordIdByIndex, SAMPLE } from './db'
 import type { Lang } from './types'
 
 const ES: [string, string][] = [
@@ -37,23 +37,26 @@ async function make(lang: Lang, rows: [string, string][]) {
   const now = Date.now()
   const { folder, set, n } = SAMPLE[lang]
   const folderId = fixedId(n * 1000), setId = fixedId(n * 1000 + 1)
-  await db.folders.put({ id: folderId, name: folder, lang, createdAt: now })
-  await db.sets.put({ id: setId, folderId, name: set, createdAt: now })
-  await db.words.bulkPut(
-    rows.map(([foreign, korean], i) => ({
-      id: sampleWordIdByIndex(lang, i), setId, folderId, lang, foreign, korean, starred: 0 as const, wrongCount: 0, correctCount: 0, createdAt: now + i,
-    })),
-  )
+  // 기존 폴더와 다른 세트로 이동한 단어는 건드리지 않는다.
+  if (await db.folders.get(folderId) || await db.sets.get(setId)) return false
+  const ids = rows.map((_, i) => sampleWordIdByIndex(lang, i))
+  const existing = await db.words.bulkGet(ids)
+  const words = rows.flatMap(([foreign, korean], i) => existing[i] ? [] : [{
+    id: ids[i], setId, folderId, lang, foreign, korean, starred: 0 as const,
+    wrongCount: 0, correctCount: 0, createdAt: now + i,
+  }])
+  if (!words.length) return false
+  await db.folders.add({ id: folderId, name: folder, lang, createdAt: now })
+  await db.sets.add({ id: setId, folderId, name: set, createdAt: now })
+  await db.words.bulkAdd(words)
+  return true
 }
 
-export async function seedSamples() {
-  await make('es', ES)
-  await make('en', EN)
-}
-
-export async function ensureSeed() {
-  const st = await getSettings()
-  if (st.seeded) return
-  if ((await db.folders.count()) === 0) await seedSamples()
-  await saveSettings({ seeded: true })
+/** 설정에서 사용자가 요청한 경우에만 실행한다. */
+export function seedSamples() {
+  return db.transaction('rw', db.folders, db.sets, db.words, async () => {
+    const es = await make('es', ES)
+    const en = await make('en', EN)
+    return es || en
+  })
 }

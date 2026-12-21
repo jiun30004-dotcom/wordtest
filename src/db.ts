@@ -263,9 +263,16 @@ export async function deleteSet(id: ID) {
   })
 }
 export async function deleteFolder(id: ID) {
-  await db.transaction('rw', db.folders, db.sets, db.words, async () => {
+  await db.transaction('rw', db.folders, db.sets, db.words, db.outbox, async tx => {
     await db.words.where('folderId').equals(id).delete()
     await db.sets.where('folderId').equals(id).delete()
     await db.folders.delete(id)
+    // 삭제 직후 앱을 닫아도 다음 동기화에서 폴더가 되살아나지 않게 함께 저장한다.
+    const changes = pending.get(tx)
+    if (changes?.length) {
+      await db.outbox.bulkPut(changes)
+      pending.delete(tx)
+      tx.on('complete', notifyChange)
+    }
   })
 }

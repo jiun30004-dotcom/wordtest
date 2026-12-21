@@ -153,9 +153,9 @@ export default function Settings({ go }: { go: (r: Route) => void }) {
             </div>
           </Row>
           <Row title="샘플 데이터">
-            <Btn small onClick={async () => { await seedSamples(); setMsg('샘플 폴더를 추가했습니다.') }}>
+            <Btn small onClick={async () => { setMsg(await seedSamples() ? '샘플 폴더를 추가했습니다.' : '추가할 샘플이 없습니다.') }}>
               <FolderPlus size={15} strokeWidth={1.5} />
-              <span>샘플 폴더 다시 추가</span>
+              <span>샘플 폴더 추가</span>
             </Btn>
           </Row>
           <Row title="초기화" desc="모든 데이터를 삭제합니다. 되돌릴 수 없습니다.">
