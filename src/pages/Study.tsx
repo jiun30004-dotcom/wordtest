@@ -1,3 +1,4 @@
+import VokuMotion from '../components/VokuMotion'
 import { LoadingState } from '../components/Feedback'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, Eraser, Eye, Shuffle, Pen, Star, Trash2, Undo2, Volume2 } from 'lucide-react'
@@ -106,7 +107,8 @@ export default function Study({ go, ids, title, back }: { go: (r: Route) => void
   if (!w || done) return (
     <main className="voku study-screen safe-b grid place-items-center">
       <section className="text-center w-full max-w-sm p-6">
-        <img src={done ? './voku/completed.png' : './voku/thinking.png'} alt="" className="w-36 mx-auto" />
+        {done ? <VokuMotion motion="jump" className="w-36 mx-auto" />
+          : <img src="./voku/thinking.png" alt="" className="w-36 mx-auto" />}
         <h1 className="text-2xl font-bold mt-4">{done ? '학습 완료' : '학습할 단어가 없어요'}</h1>
         {done && <>
           <p className="text-sub mt-2 break-words">{title}</p>

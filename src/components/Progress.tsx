@@ -1,3 +1,4 @@
+import VokuMotion from './VokuMotion'
 import { Flame } from 'lucide-react'
 import { useSettings } from '../db'
 import { STAGES, stageCounts, useActivity } from '../lib/progress'
@@ -49,7 +50,7 @@ export function Greeting({ onSettings }: { onSettings: () => void }) {
         <div className="text-sm text-sub">{name ? name + '님,' : <button onClick={onSettings}>닉네임 정하기 ›</button>}</div>
         <h2 className="text-[23px] md:text-3xl font-bold">{hello}!</h2>
       </div>
-      <img src="./voku/master.png" alt="보쿠" className="w-20 md:w-24" />
+      <VokuMotion motion="greet" className="w-20 md:w-24" />
     </div>
   )
 }

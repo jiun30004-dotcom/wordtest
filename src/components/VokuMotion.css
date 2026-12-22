@@ -1,0 +1,24 @@
+.voku-motion {
+  position: relative;
+  display: block;
+  aspect-ratio: 1;
+  flex-shrink: 0;
+}
+.voku-motion canvas {
+  position: absolute;
+  pointer-events: none;
+  max-width: none;
+  width: 145%;
+  height: 145%;
+  bottom: 1%;
+  left: -22.5%;
+}
+.voku-motion > span {
+  position: absolute;
+  width: 75%;
+  height: 10%;
+  bottom: 1%;
+  left: 12.5%;
+  background: radial-gradient(ellipse, #68329244, transparent 70%);
+}
+.voku.exam .voku-motion { scale: .9; }

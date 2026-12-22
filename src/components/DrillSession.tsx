@@ -1,3 +1,4 @@
+import VokuMotion from './VokuMotion'
 import { Check, X, ChevronLeft, RotateCcw, Volume2 } from 'lucide-react'
 import type { ID, Word } from '../types'
 import { Seg } from './ui'
@@ -5,6 +6,7 @@ import { LangBadge } from './Voku'
 
 type Direction = 'f2k' | 'k2f'
 type Choice = {
+  celebrate: boolean
   options: string[]
   picked: string | null
   choose: (option: string) => void
@@ -69,7 +71,7 @@ export default function DrillSession({
           <>
             <section className="flex-1 min-h-0 overflow-y-auto">
               <div className="rounded-3xl bg-accent-soft text-center p-6 md:p-10">
-                <img src="./voku/completed.png" alt="" className="w-28 md:w-36 mx-auto mb-3" />
+                <VokuMotion motion="jump" className="w-28 md:w-36 mx-auto mb-3" />
                 <h2 className="text-2xl font-bold">{missed.length ? '한 바퀴 끝!' : '모두 알고 있어요!'}</h2>
                 <p className="mt-3 text-sm text-sub">{choice ? '처음에 맞힌 단어' : '처음부터 안 단어'} <b className="text-accent">{known} / {total}</b></p>
               </div>
@@ -139,7 +141,7 @@ export default function DrillSession({
                     {flipped && <span className="flex justify-between w-full text-xs text-sub">
                       <span>← 헷갈려요</span><span>알아요 →</span>
                     </span>}
-                    <img src="./voku/studying.png" alt="" className="w-20 md:w-24 mx-auto shrink-0" />
+                    <VokuMotion className="w-20 md:w-24 mx-auto shrink-0" />
                   </button>
                 </section>
                 <footer className="grid grid-cols-2 gap-3">
@@ -162,11 +164,11 @@ function SoundButton({ play }: { play: () => void }) {
 }
 
 function ChoiceQuestion({
-  word, dir, front, answer, say, options, picked, choose, advance,
+  word, dir, front, answer, say, options, picked, choose, advance, celebrate,
 }: Choice & Pick<Session, 'dir' | 'front' | 'answer' | 'say'> & { word: Word }) {
   const answered = picked !== null
   const correct = picked === answer
-  const pose = !answered ? 'thinking' : correct ? 'success' : 'mistake'
+  const motion = !answered ? 'idle' : !correct ? 'mistake' : celebrate ? 'jump' : 'smile'
   return (
     <>
       <section className="choice-content flex-1 min-h-0 overflow-y-auto flex flex-col gap-4 md:gap-6">
@@ -178,7 +180,7 @@ function ChoiceQuestion({
             <p className="text-sm text-sub">{dir === 'f2k' ? '이 단어의 뜻은?' : '이 뜻의 단어는?'}</p>
             <h2 className="mt-2 font-bold break-words text-[clamp(32px,9vw,48px)] leading-tight">{front}</h2>
           </div>
-          <img src={`./voku/${pose}.png`} className="w-20 h-20 md:w-28 md:h-28 object-contain" alt="" />
+          <VokuMotion motion={motion} className="w-20 h-20 md:w-28 md:h-28" />
         </div>
         <div className="choice-options grid gap-2.5 md:grid-cols-2 md:gap-3 shrink-0">
           {options.map((option, i) => {

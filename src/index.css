@@ -100,7 +100,7 @@ canvas.ink { touch-action: none; display: block; width: 100%; height: 100%; }
   .flash-card { position:relative; padding:8px 62px; }
   .flash-card .flash-tools { position:absolute; inset:8px 10px auto; pointer-events:none; }
   .flash-card .flash-tools button { pointer-events:auto; }
-  .flash-card img { display:none; }
+  .flash-card .voku-motion { display:none; }
   .flash-copy { padding-block:4px; }
   .flash-copy strong { font-size:29px; }
   .flash-copy > span { margin-block:4px; }
@@ -114,7 +114,7 @@ canvas.ink { touch-action: none; display: block; width: 100%; height: 100%; }
   .choice-content { gap:8px; }
   .choice-prompt > div.my-auto { padding-block:4px; }
   .choice-prompt { padding:10px 14px; }
-  .choice-prompt img { display:none; }
+  .choice-prompt .voku-motion { display:none; }
   .choice-options { gap:6px; }
   .choice-options button { min-height:48px; padding-block:8px; }
 }
@@ -129,7 +129,7 @@ canvas.ink { touch-action: none; display: block; width: 100%; height: 100%; }
 @media (min-width:768px) and (min-height:701px) {
   .choice-content { flex:0 1 auto; }
   .choice-prompt { flex:none; min-height:clamp(280px,30dvh,340px); padding:16px 20px; }
-  .choice-prompt img { width:88px; height:88px; }
+  .choice-prompt .voku-motion { width:88px; height:88px; }
 }
 
 .voku.exam {
@@ -271,7 +271,7 @@ canvas.ink { touch-action: none; display: block; width: 100%; height: 100%; }
 }
 @media(max-height:480px) {
   .study-screen > section { padding-block:6px; }
-  .study-screen > section img { width:20dvh; }
+  .study-screen > section :is(img, .voku-motion) { width:20dvh; }
   .study-screen > section :is(h1,p) { margin-block:6px; }
 }
 @media(min-width:560px) and (max-width:740px) and (orientation:landscape) {

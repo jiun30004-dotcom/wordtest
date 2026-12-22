@@ -1,3 +1,4 @@
+import VokuMotion from '../components/VokuMotion'
 import { LoadingState } from '../components/Feedback'
 import { useEffect, useState } from 'react'
 import { ArrowLeft, Home as HomeIcon, RefreshCw, RotateCcw, Star } from 'lucide-react'
@@ -39,7 +40,6 @@ export default function Result({ go }: { go: (r: Route) => void }) {
   }
 
   const perfect = done.length > 0 && !wrong.length
-  const pose = perfect ? 'master' : pct >= 60 ? 'completed' : 'mistake'
   const cheer = !done.length ? '채점한 문제가 없어요' : perfect ? '모두 맞혔어요!' :
     pct >= 60 ? '잘했어요!' : '한 번 더 도전해 봐요!'
 
@@ -65,7 +65,7 @@ export default function Result({ go }: { go: (r: Route) => void }) {
                 <strong className="text-4xl md:text-5xl text-accent">{done.length ? pct + '%' : '—'}</strong>
               </div>
             </div>
-            <img className="w-1/3 max-w-28 md:max-w-36 aspect-square object-contain" src={`./voku/${pose}.png`} alt="" />
+            <VokuMotion motion={perfect ? 'jump' : 'nod'} className="w-1/3 max-w-28 md:max-w-36" />
           </div>
           <div className="my-4 h-2 bg-white rounded-full">
             <div className="h-full bg-accent rounded-full" style={{ width: pct + '%' }} />

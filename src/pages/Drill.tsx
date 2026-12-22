@@ -109,6 +109,11 @@ export default function Drill({ go, kind, ids, title, back, cram }: { go: (r: Ro
 
   const total = loaded ? new Set(list).size : ids.length
 
+  // 미리보기와 같이 객관식 5연속 정답에서만 눈웃음 대신 점프한다.
+  const celebrate = !flash && picked === answer && pos >= 4 &&
+    list.slice(pos - 4, pos).every(id => known.includes(id)) &&
+    (pos === 4 || !known.includes(list[pos - 5]))
+
   if (!loaded) return <LoadingState />
   return (
     <DrillSession
@@ -118,7 +123,7 @@ export default function Drill({ go, kind, ids, title, back, cram }: { go: (r: Ro
       pos={pos} length={list.length} known={known.length} total={total}
       missed={done ? missed.map(m => words.get(m)).filter((m): m is Word => !!m) : []}
       restart={restart}
-      choice={kind === 'choice' ? { options, picked, choose, advance } : undefined}
+      choice={kind === 'choice' ? { options, picked, choose, advance, celebrate } : undefined}
     />
   )
 }
