@@ -1,5 +1,7 @@
 import { LoadingState, EmptyState } from '../components/Feedback'
 import { useEffect, useState } from 'react'
+import { useSync } from '../lib/sync'
+import { withCloudExams } from '../lib/examSync'
 import { useLiveQuery } from 'dexie-react-hooks'
 import type { Route } from '../App'
 import { Header } from '../components/ui'
@@ -209,7 +211,12 @@ export default function Records({route,go}:{route:Extract<Route,{n:'records'}>;g
     window.addEventListener('focus',refresh)
     return ()=>{clearInterval(timer);window.removeEventListener('focus',refresh)}
   },[today])
-  const entries = useLiveQuery(()=>viewRecords(view,id,today,date,limit,filter),[view,id,today,date,limit,filter])
+  const uid = useSync().session?.user.id ?? ''
+  const result = useLiveQuery(async () => {
+    const local = await viewRecords(view,id,today,date,limit,filter)
+    return { uid, entries: view === 'exams' ? await withCloudExams(uid,local,id,limit) : local }
+  },[uid,view,id,today,date,limit,filter])
+  const entries = result?.uid === uid ? result.entries : undefined
   const words = useLiveQuery(()=>db.words.toArray(),[])
   const log = useStudyLog()
   const srs = useSrs()
@@ -224,7 +231,7 @@ export default function Records({route,go}:{route:Extract<Route,{n:'records'}>;g
     <main className="px-4 sm:px-6 py-5 space-y-4 text-ink break-words">
       <div className="flex items-center gap-3 bg-accent-soft rounded-2xl p-3">
         <img width="56" height="56" alt="" src={`./voku/${illustrations[view]}.png`}/>
-        <p className="text-xs leading-5">상세 기록은 이 기기와 JSON 백업에만 남아요. 전체 학습량과 일정에는 이전 기록과 동기화한 기록도 포함돼요.</p>
+        <p className="text-xs leading-5">{view === 'exams' ? '설정에서 시험 기록 동기화를 켜면 다른 기기의 시험도 볼 수 있어요.' : '상세 통계와 오답노트는 이 기기 기록 기준이에요.'} 전체 학습량과 일정에는 이전 기록과 동기화한 기록도 포함돼요.</p>
       </div>
       {view==='exams' && (exams.length ? exams.slice(0,limit).map(e=><Exam expanded={!!id} key={e.id} e={e} live={live} go={go}/>) : <EmptyState>완료한 시험이 없어요.</EmptyState>)}
       {view==='exams' && exams.length>limit && <button className={pill(false)} onClick={()=>setLimit(limit+30)}>시험 더 보기</button>}

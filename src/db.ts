@@ -1,3 +1,4 @@
+import { resetExamSync } from './lib/examSync'
 import { readHistory, replaceHistory } from './lib/history'
 import { checkBackup, checkLinks } from './lib/backup'
 import Dexie, { type Table, type Transaction } from 'dexie'
@@ -140,6 +141,7 @@ export async function deleteAllData() {
   await db.transaction('rw', db.folders, db.sets, db.words, db.kv, async () => {
     await clearLibrary()
     await replaceHistory()
+    await resetExamSync()
     await db.kv.where('key').startsWith('entry:').delete()
   })
   notifyChange()
@@ -243,6 +245,7 @@ export async function importAll(data: any) {
     await clearLibrary()
     if (data.version >= 3) {
       await replaceHistory(data.history)
+      await resetExamSync()
       await db.kv.where('key').startsWith('entry:').delete()
       if (data.version === 4) await db.kv.bulkAdd(data.entries.map((value: import('./lib/records').Entry) => ({ key: 'entry:' + value.id, value })))
     }

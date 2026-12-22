@@ -1,3 +1,4 @@
+import { resetExamSync } from './examSync'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { checkHistory } from './backup'
 import { db, uuid, notifyChange } from '../db'
@@ -117,6 +118,7 @@ export async function syncHistory(client: SupabaseClient, uid: string) {
     if (current.epoch < epoch) {
       const resetAt = Math.max(0, ...peers.map(p => p.payload.resetOwner === uid && Number.isSafeInteger(p.payload.resetAt) ? p.payload.resetAt! : 0))
       if ((!owner || owner === uid) && resetAt > current.epoch && resetAt <= epoch) {
+        await resetExamSync()
         await db.kv.where('key').startsWith('entry:').delete()
       }
       current.epoch = epoch

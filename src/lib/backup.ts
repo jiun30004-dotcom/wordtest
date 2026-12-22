@@ -40,20 +40,22 @@ export function checkBackup(data: any) {
     throw new Error('백업 설정이 올바르지 않습니다.')
   }
   if (data.version >= 3) checkHistory(data.history)
-  if (data.version === 4) {
-    const ids = new Set<string>()
-    if (!Array.isArray(data.entries)) throw new Error('상세 기록이 없습니다.')
-    for (const e of data.entries as import('./records').Entry[]) {
-      if (!e || typeof e.id !== 'string' || !(validId(e.id) || /^\d+$/.test(e.id)) || ids.has(e.id) ||
-        !date(e.day) || !count(e.at) || !count(e.elapsed) || typeof e.title !== 'string' ||
-        !['flash','choice','writing','sheet','focus','tts'].includes(e.mode) || !Array.isArray(e.items) ||
-        e.items.some(i => !i || !validId(i.id) || ![i.prompt,i.answer,i.given].every(x => typeof x === 'string') ||
-          (i.partial !== undefined && typeof i.partial !== 'boolean') ||
-          (e.mode === 'writing' ? i.ok !== undefined : typeof i.ok !== 'boolean'))) {
-        throw new Error('상세 기록 형식이 올바르지 않습니다.')
-      }
-      ids.add(e.id)
+  if (data.version === 4) checkEntries(data.entries)
+}
+
+export function checkEntries(entries: import('./records').Entry[]) {
+  const ids = new Set<string>()
+  if (!Array.isArray(entries)) throw new Error('상세 기록이 없습니다.')
+  for (const e of entries) {
+    if (!e || typeof e.id !== 'string' || !(validId(e.id) || /^\d+$/.test(e.id)) || ids.has(e.id) ||
+      !date(e.day) || !count(e.at) || !count(e.elapsed) || typeof e.title !== 'string' ||
+      !['flash','choice','writing','sheet','focus','tts'].includes(e.mode) || !Array.isArray(e.items) ||
+      e.items.some(i => !i || !validId(i.id) || ![i.prompt,i.answer,i.given].every(x => typeof x === 'string') ||
+        (i.partial !== undefined && typeof i.partial !== 'boolean') ||
+        (e.mode === 'writing' ? i.ok !== undefined : typeof i.ok !== 'boolean'))) {
+      throw new Error('상세 기록 형식이 올바르지 않습니다.')
     }
+    ids.add(e.id)
   }
 }
 

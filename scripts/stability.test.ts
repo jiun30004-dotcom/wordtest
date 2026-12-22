@@ -298,3 +298,62 @@ check('재실행 후 샘플 삭제 및 동기화 대기 유지', !await db.folde
 await seedSamples()
 const kept = await db.words.get(sampleWord)
 check('수동 추가 시 옮긴 단어 보존', kept?.setId===destination && kept.starred===1 && kept.correctCount===7)
+
+// 시험 기록 전송은 기기별 동의 후에만 가능하다.
+{
+  const { configureExams, queueExam, setExamAccount, syncExams, withCloudExams, examPref } = await import('../src/lib/examSync')
+  const uid = fixedId(710), other = fixedId(711)
+  const e = { id: fixedId(712), title:'시험', at:100, day:'2026-01-01', elapsed:50, mode:'focus' as const,
+    items:[{ id:fixedId(713), prompt:'집', answer:'house', given:'home', ok:false }] }
+  let sends = 0, fail = false, switchUser = false, removed = false
+  let body = ''
+  const remote = {
+    async rpc(_: string, args: { exams: unknown[]; purge: boolean }) {
+      sends++
+      body = JSON.stringify(args.exams)
+      if (fail) throw new Error('offline')
+      if (switchUser) setExamAccount(other)
+      return { data: args.purge ? [] : [{ entry_id:e.id, payload:removed ? null : e, revision:sends }] }
+    },
+  } as unknown as typeof client
+  await db.kv.clear()
+  setExamAccount(uid)
+  await db.kv.add({ key:'entry:'+e.id, value:e })
+  await queueExam(e.id)
+  const run = () => syncExams(remote,uid)
+  const list = () => withCloudExams(uid, [], '', 30)
+  await run()
+  check('비동의 시 시험 전송 없음', sends === 0)
+  await configureExams(uid,'questions')
+  await run()
+  check('과거 기록 별도 동의 및 답안 수신 차단', body==='[]' && (await list())[0].items[0].given==='')
+  await configureExams(uid,'questions',true)
+  fail = true
+  check('오프라인 시험 대기',await rejects(run))
+  fail = false
+  await run()
+  check('재시도 시 답안 제외', body.includes(e.id) && !body.includes('given') && !body.includes('home'))
+  await run()
+  check('재전송 방지 및 중복 제거',body==='[]' && (await withCloudExams(uid,[e],'',30)).length===1)
+  await configureExams(uid,'answers')
+  await queueExam(e.id)
+  switchUser = true
+  await run()
+  check('계정 전환 후 지연 응답 무시',(await examPref(uid))?.cursor===0 && !(await list()).length)
+  await configureExams(other,'answers',true)
+  await syncExams(remote,other)
+  check('다른 계정의 시험 업로드 제외',body==='[]')
+  switchUser = false
+  setExamAccount(uid)
+  await run()
+  check('동의 후 답안 포함',body.includes('home') && (await list())[0].items[0].given==='home')
+  removed = true
+  await run()
+  check('삭제 전파 후 원본 유지',!(await list()).length && !!await db.kv.get('entry:'+e.id))
+  const backup = await exportAll()
+  await importAll(backup)
+  check('복원 후 동의 및 대기 목록 초기화',!await examPref(uid) && !(await db.kv.where('key').startsWith('examQueue:').count()))
+  await configureExams(uid,'purge')
+  await run()
+  check('서버 사본 삭제 완료 후 비활성화',(await examPref(uid))?.mode==='off')
+}

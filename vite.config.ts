@@ -50,7 +50,7 @@ export default defineConfig({
       workbox: {
         clientsClaim: true,
         // iOS가 고르는 기기별 실행 이미지 전체를 모든 기기에 미리 내려받지 않는다.
-        globIgnores: ['launch/**', 'mascot/**'],
+        globIgnores: ['launch/**'],
         globPatterns: ['**/*.{js,css,html,svg,png,webp,ico,woff2}'],
         navigateFallback: 'index.html',
       },

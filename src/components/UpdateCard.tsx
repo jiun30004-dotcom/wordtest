@@ -26,3 +26,17 @@ export function UpdateCard({ dirty }: { dirty: boolean }) {
     </div>
   )
 }
+
+export function HomeUpdate() {
+  const state = useSyncExternalStore(subscribe, updateStatus)
+  if (state !== 'ready' && state !== 'applying') return null
+  return (
+    <section className="settings-version">
+      <img src="./voku/studying.png" width="64" height="64" alt="" />
+      <h2 role="status" className="font-semibold">
+        {state === 'ready' ? '새 버전이 준비됐어요.' : '업데이트 적용 중…'}
+      </h2>
+      <Btn className="action primary" small primary disabled={state === 'applying'} onClick={applyUpdate}>업데이트 후 새로고침</Btn>
+    </section>
+  )
+}

@@ -1,3 +1,4 @@
+import { setExamAccount, syncExams } from './examSync'
 import { syncHistory } from './history'
 import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js'
 import { useSyncExternalStore } from 'react'
@@ -229,6 +230,7 @@ export function syncNow(): Promise<void> {
         await pull(uid) // 받은 뒤 올려야 다른 기기의 최신 수정을 덮어쓰지 않는다 (서버도 오래된 수정은 거부)
         await push(uid)
         await syncHistory(supabase, uid)
+        await syncExams(supabase, uid)
         set({ status: 'idle', lastSyncedAt: Date.now(), pending: await db.outbox.count() })
       } while (again)
     } catch (e: any) {
@@ -248,6 +250,7 @@ export function startSync() {
   if (!supabase) return
   set({ status: 'idle' })
   supabase.auth.onAuthStateChange((_ev, session) => {
+    setExamAccount(session?.user.id ?? '')
     const changed = session?.user.id !== state.session?.user.id
     set({ session, status: session ? state.status : 'idle', ...(session ? { linkError: null } : {}) })
     if (session && changed) soon(0)
@@ -296,7 +299,7 @@ export async function signOut() {
 // 개발 중 테스트용: 가짜 서버 클라이언트로 바꿔 끼워 동기화 로직을 확인한다
 if (import.meta.env.DEV) {
   ;(window as any).__sync = {
-    use(client: SupabaseClient, session: Session) { supabase = client; set({ session, status: 'idle' }) },
+    use(client: SupabaseClient, session: Session) { supabase = client; setExamAccount(session.user.id); set({ session, status: 'idle' }) },
     syncNow, state: () => state,
   }
 }

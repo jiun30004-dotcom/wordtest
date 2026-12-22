@@ -94,7 +94,7 @@ export default function Settings({ go }: { go: (r: Route) => void }) {
       const data = JSON.parse(await f.text())
       checkBackup(data)
       const history = data?.version >= 3 ? '복습 일정과 누계도 교체됩니다. ' +
-        `이 기기의 상세 기록과 답안 ${await detailCount()}건을 백업의 ${data.version === 4 ? data.entries?.length : 0}건으로 교체합니다. 다른 기기의 상세 기록은 최신 앱에서 유지됩니다. 모든 기기를 업데이트하고 먼저 백업하세요.` : '이전 형식의 백업이므로 복습 일정과 학습 기록은 유지됩니다.'
+        `이 기기의 상세 기록과 답안 ${await detailCount()}건을 백업의 ${data.version === 4 ? data.entries?.length : 0}건으로 교체합니다. 이 기기의 시험 기록 동기화가 꺼지며 대기 목록과 내려받은 사본이 지워집니다. 서버 사본은 유지됩니다. 모든 기기를 업데이트하고 먼저 백업하세요.` : '이전 형식의 백업이므로 복습 일정과 학습 기록은 유지됩니다.'
       const warning = dirty ? '저장하지 않은 설정 변경도 사라집니다. ' : ''
       if (!confirm(`단어장과 설정을 교체하고 진행 중인 시험을 종료합니다. ${warning}\n\n${history}\n\n동기화하면 교체한 데이터가 다른 기기에도 반영됩니다. 복원할까요?`)) return
       await importAll(data)

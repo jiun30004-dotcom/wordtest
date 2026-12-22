@@ -1,3 +1,4 @@
+import { queueExam } from './examSync'
 import { db, uuid } from '../db'
 import type { QuizSession, Word, Mode } from '../types'
 import { promptAnswer, isWrong, loadSession } from './quiz'
@@ -96,6 +97,7 @@ export function complete(s: QuizSession, shown: Map<string,Word>) {
     }
     const value: Entry = { id: s.id, title: s.title, mode: s.mode, at, day, elapsed: Math.max(0, at-s.startedAt), items }
     await db.kv.add({ key, value })
+    await queueExam(value.id)
     await recordBatch(items)
     await addActivity(items.length, day)
     await db.kv.put({ key: 'activeQuiz', value: { ...s, finished: true, applied: true, grew } })
