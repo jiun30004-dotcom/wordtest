@@ -397,12 +397,12 @@ function Sheet({ q, wide }: { q: Q; wide: boolean }) {
   const N = s.items.length
   const per = wide && size.h >= 440 ? 2 : 1 // 아이패드 4칸(단어|뜻|단어|뜻), 아이폰 2칸
   const HDR = 34
-  const avail = Math.max(68, size.h - HDR - 14)
-  const maxRows = clamp(Math.floor(avail / (wide ? 80 : 74)), 1, wide ? 12 : 8)
+  const avail = Math.max(88, size.h - HDR - 14)
+  const maxRows = clamp(Math.floor(avail / 88), 1, wide ? 12 : 8)
   const perPage = maxRows * per
   // 한 페이지에 다 들어가면 빈 행 없이 필요한 만큼만
   const rows = N <= perPage ? Math.ceil(N / per) : maxRows
-  const rowH = clamp(Math.floor(avail / rows), 68, wide ? 110 : 100)
+  const rowH = clamp(Math.floor(avail / rows), 88, wide ? 110 : 100)
   const start = Math.floor(s.pos / perPage) * perPage
   const pages = Math.ceil(N / perPage)
   const page = start / perPage
@@ -438,8 +438,8 @@ function Sheet({ q, wide }: { q: Q; wide: boolean }) {
                 const { prompt } = promptAnswer(it, w, s.mode)
                 const revealed = !!s.rev[i]
                 const promptCell = (
-                  <div key={`p${i}`} className={`${cell} relative bg-surface flex items-center justify-center px-2 pt-4 text-center text-ink ${it.dir === 'f2k' ? 'font-medium' : ''}`}>
-                    <span className={`leading-tight break-words min-w-0 max-h-full overflow-auto ${prompt.length > 18 ? 'text-xs' : 'text-[16px] font-semibold'}`}>{prompt}</span>
+                  <div key={`p${i}`} className={`${cell} relative bg-surface flex items-center justify-center px-2 py-[22px] text-center text-ink ${it.dir === 'f2k' ? 'font-medium' : ''}`}>
+                    <span className={`leading-[1.1] [overflow-wrap:anywhere] text-balance min-w-0 max-h-full overflow-auto font-semibold ${prompt.length > 18 ? 'text-base' : 'text-[19px]'}`}>{prompt}</span>
                     <div className="absolute top-0.5 right-0.5 flex">
                       {revealed && (
                         <IconBtn label="발음" onClick={() => q.say(w)}>
@@ -513,7 +513,7 @@ function ZoomCell({ q, z, start, count, onChange }: {
   return (
     <div className="fixed inset-0 z-40 bg-[#24232C]/50 flex overflow-auto p-3" onClick={() => onChange(null)}>
       <div className="m-auto flex flex-col items-center gap-3 max-w-full" onClick={(e) => e.stopPropagation()}>
-        <div className="text-center text-white text-2xl font-semibold tracking-tight break-words max-w-full">{prompt}</div>
+        <div className="text-center text-white text-[28px] font-semibold tracking-tight break-words max-w-full">{prompt}</div>
         <div className="rounded-2xl overflow-hidden border border-black/[0.08] bg-white" style={{ width, height }}>
           <AnswerArea key={z.idx} idx={z.idx} q={q} big zoom={width / z.width} className="w-full h-full" onEnter={() => move(1)} />
         </div>
@@ -602,7 +602,7 @@ function Focus({ q }: { q: Q }) {
       ) : (
         <div className="exam-prompt shrink-0 text-center p-4 md:p-6 rounded-2xl bg-accent-soft">
           <div className="text-xs font-medium text-sub mb-1.5">{it.dir === 'f2k' ? '단어' : '뜻'}</div>
-          <div className="text-2xl md:text-3xl font-bold leading-tight break-words">{prompt}</div>
+          <div className="text-[28px] md:text-[34px] font-bold leading-tight break-words">{prompt}</div>
         </div>
       )}
 

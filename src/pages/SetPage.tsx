@@ -168,7 +168,7 @@ export default function SetPage({ id, go, focus }: { id: ID; focus?: ID; go: (r:
                           )}
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center gap-2 min-w-0 flex-wrap">
-                              <span className="font-semibold text-[17px] leading-snug text-ink break-words min-w-0">{w.foreign}</span>
+                              <span className="font-semibold text-[20px] leading-snug text-ink break-words min-w-0">{w.foreign}</span>
                               {w.wrongCount > 0 && (
                                 <span className={`shrink-0 text-[12px] font-medium px-1.5 py-0.5 rounded-md tabular-nums ${isWeak(w) ? 'bg-red-50 text-bad' : 'bg-[#F1F3F5] text-sub'}`}>
                                   오답 {w.wrongCount}
@@ -176,7 +176,7 @@ export default function SetPage({ id, go, focus }: { id: ID; focus?: ID; go: (r:
                               )}
                             </div>
                             <div className="mt-0.5 min-w-0">
-                              <div className="text-sm text-sub break-words">{w.korean}</div>
+                              <div className="text-base text-sub break-words">{w.korean}</div>
                             </div>
                           </div>
                           <div className={`flex items-center shrink-0 self-start -my-1 ${selecting ? 'hidden' : ''}`}>

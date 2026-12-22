@@ -102,9 +102,9 @@ canvas.ink { touch-action: none; display: block; width: 100%; height: 100%; }
   .flash-card .flash-tools button { pointer-events:auto; }
   .flash-card img { display:none; }
   .flash-copy { padding-block:4px; }
-  .flash-copy strong { font-size:26px; }
+  .flash-copy strong { font-size:29px; }
   .flash-copy > span { margin-block:4px; }
-  .flash-copy > .text-2xl { font-size:21px; line-height:1.25; }
+  .flash-copy > .flash-answer { font-size:23px; line-height:1.25; }
   .flash-copy > .text-base { font-size:14px; line-height:1.4; }
   .flash-session footer .action { min-height:44px; }
 }
@@ -122,7 +122,7 @@ canvas.ink { touch-action: none; display: block; width: 100%; height: 100%; }
   .choice-content { display:grid; grid-template-columns:2fr 3fr; gap:10px; }
   .choice-options { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .choice-options button { padding:8px; gap:6px; font-size:15px; }
-  .choice-prompt h2 { font-size:26px; }
+  .choice-prompt h2 { font-size:29px; }
   .choice-feedback { min-height:44px; }
 }
 
@@ -242,7 +242,7 @@ canvas.ink { touch-action: none; display: block; width: 100%; height: 100%; }
 }
 .study-card, .study-paper { display:flex; flex-direction:column; border:1px solid var(--line); border-radius:18px; background:white; }
 .study-card { padding:14px; overflow:auto; text-align:center; overflow-wrap:anywhere; max-height:32dvh; }
-.study-card h2 { font-size:clamp(28px,5vw,42px); font-weight:750; line-height:1.2; }
+.study-card h2 { font-size:clamp(32px,6vw,46px); font-weight:750; line-height:1.2; }
 .study-paper { overflow:hidden; }
 .study-tools { display:flex; justify-content:center; padding:4px; border-bottom:1px solid var(--line); gap:2px; }
 .study-tools button, .study-icon { display:flex; align-items:center; justify-content:center; height:42px; border-radius:10px; }
@@ -267,7 +267,7 @@ canvas.ink { touch-action: none; display: block; width: 100%; height: 100%; }
 @media(max-height:600px) {
   .study-layout { gap:6px; padding-block:0 6px; }
   .study-card { padding:8px; }
-  .study-card h2 { font-size:26px; }
+  .study-card h2 { font-size:29px; }
 }
 @media(max-height:480px) {
   .study-screen > section { padding-block:6px; }

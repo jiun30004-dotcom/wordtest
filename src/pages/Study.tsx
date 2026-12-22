@@ -142,7 +142,7 @@ export default function Study({ go, ids, title, back }: { go: (r: Route) => void
           <div className="my-auto">
             <h2 lang={revealed ? w.lang : 'ko'}>{revealed ? w.foreign : w.korean}</h2>
             {revealed && <>
-              <p className="text-lg sm:text-xl text-sub mt-1">{w.korean}</p>
+              <p className="text-xl sm:text-2xl text-sub mt-1">{w.korean}</p>
               {w.example && <div className="mt-3 text-[15px]">
                 <p lang={w.lang}>{w.example}</p>
                 {w.exampleKo && <p className="text-sub text-sm">{w.exampleKo}</p>}

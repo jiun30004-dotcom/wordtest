@@ -104,19 +104,29 @@ export default function DrillSession({
               <ChoiceQuestion key={pos} {...choice} word={word} dir={dir} front={front} answer={answer} say={say} />
             ) : (
               <>
-                <section key={pos} className="flash-card flex-1 min-h-0 overflow-y-auto rounded-3xl bg-accent-soft flex flex-col p-4 md:p-7">
+                <section
+                  key={pos}
+                  className="flash-card cursor-pointer flex-1 min-h-0 overflow-y-auto rounded-3xl bg-accent-soft flex flex-col p-4 md:p-7"
+                  onClick={event => {
+                    if ((event.target as Element).closest('.flash-tools button')) return
+                    // Keyboard and assistive clicks have no pointer position.
+                    if (!flipped || event.detail === 0) return flip()
+                    const { left, width } = event.currentTarget.getBoundingClientRect()
+                    judge(event.clientX >= left + width / 2)
+                  }}
+                >
                   {fallback && <p className="text-center text-xs text-sub">같은 언어의 보기가 부족해 이 문제는 카드로 연습해요.</p>}
                   <div className="flash-tools flex items-center justify-between">
                     <LangBadge lang={word.lang} />
                     <SoundButton play={() => say(word)} />
                   </div>
-                  <button className="flex flex-col flex-auto shrink-0 items-center w-full break-words" onClick={flip} aria-expanded={flipped}>
+                  <button className="flex flex-col flex-auto shrink-0 items-center w-full break-words" aria-expanded={flipped}>
                     <span className="flash-copy flex flex-col flex-auto justify-center items-center py-5 w-full">
-                      <strong className="w-full text-[clamp(28px,8vw,46px)] leading-tight">{front}</strong>
+                      <strong className="w-full text-[clamp(32px,9vw,50px)] leading-tight">{front}</strong>
                       {flipped ? (
                         <>
                           <span className="my-5 w-12 border-t border-purple-300" />
-                          <span className="w-full text-2xl md:text-3xl font-semibold text-accent">{answer}</span>
+                          <span className="flash-answer w-full text-[27px] md:text-[33px] font-semibold text-accent">{answer}</span>
                           {word.example && <span className="w-full mt-6 text-base leading-relaxed">
                             {word.example}
                             {word.exampleKo && <span className="block text-sm text-sub mt-1">{word.exampleKo}</span>}
@@ -126,6 +136,9 @@ export default function DrillSession({
                         <span className="text-sm text-accent font-semibold mt-6">탭해서 {dir === 'f2k' ? '뜻' : '단어'} 보기</span>
                       )}
                     </span>
+                    {flipped && <span className="flex justify-between w-full text-xs text-sub">
+                      <span>← 헷갈려요</span><span>알아요 →</span>
+                    </span>}
                     <img src="./voku/studying.png" alt="" className="w-20 md:w-24 mx-auto shrink-0" />
                   </button>
                 </section>
@@ -163,7 +176,7 @@ function ChoiceQuestion({
           </div>
           <div className="my-auto w-full text-center py-3">
             <p className="text-sm text-sub">{dir === 'f2k' ? '이 단어의 뜻은?' : '이 뜻의 단어는?'}</p>
-            <h2 className="mt-2 font-bold break-words text-[clamp(28px,8vw,44px)] leading-tight">{front}</h2>
+            <h2 className="mt-2 font-bold break-words text-[clamp(32px,9vw,48px)] leading-tight">{front}</h2>
           </div>
           <img src={`./voku/${pose}.png`} className="w-20 h-20 md:w-28 md:h-28 object-contain" alt="" />
         </div>

@@ -71,8 +71,8 @@ export default function Library({ go }: { go: (r: Route) => void }) {
               {results?.slice(0, limit).map(w => (
                 <div key={w.id} className="flex items-center gap-2 px-4 py-3">
                   <button className="min-w-0 flex-1 text-left" onClick={() => go({ n: 'set', id: w.setId, focus: w.id })}>
-                    <span className="block font-semibold break-words">{w.foreign}</span>
-                    <span className="block text-sm break-words">{w.korean}</span>
+                    <span className="block text-xl font-semibold break-words">{w.foreign}</span>
+                    <span className="block text-base break-words">{w.korean}</span>
                     <span className="block truncate text-xs text-sub mt-1">{folders.find(f => f.id === w.folderId)?.name} › {sets.find(s => s.id === w.setId)?.name}</span>
                   </button>
                   <button className="w-11 h-11 grid place-items-center" aria-label="별표" aria-pressed={!!w.starred}
