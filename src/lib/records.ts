@@ -2,7 +2,7 @@ import { queueExam } from './examSync'
 import { db, uuid } from '../db'
 import type { QuizSession, Word, Mode } from '../types'
 import { promptAnswer, isWrong, loadSession } from './quiz'
-import { addActivity, dayKey, recordBatch, recordStudy, stageFor, type SrsMap } from './progress'
+import { addActivity, dayKey, recordBatch, recordStudy, srsMiss, stageFor, type SrsMap } from './progress'
 
 export type Attempt = {
   id: string
@@ -80,6 +80,7 @@ export function complete(s: QuizSession, shown: Map<string,Word>) {
     const at = Date.now()
     const day = dayKey(new Date(at))
     const items: Attempt[] = []
+    const missed: string[] = []
     let grew = 0
     for (const [i,it] of s.items.entries()) {
       if (!s.rev[i]) continue
@@ -90,6 +91,7 @@ export function complete(s: QuizSession, shown: Map<string,Word>) {
       items.push({ id, prompt: prompt || (s.mode === 'tts' ? '받아쓰기' : '삭제된 단어'), answer,
         given: s.typed[i]?.trim() ? s.typed[i] : s.ink[i]?.length ? '필기 (원본 미보관)' : '빈칸', ok, partial: s.res[i] === 'p' })
       if (!w) continue
+      if (!ok) missed.push(id)
       const correctCount = w.correctCount + Number(ok)
       const wrongCount = w.wrongCount + Number(!ok)
       if (stageFor(correctCount, wrongCount) > stageFor(w.correctCount, w.wrongCount)) grew++
@@ -99,6 +101,7 @@ export function complete(s: QuizSession, shown: Map<string,Word>) {
     await db.kv.add({ key, value })
     await queueExam(value.id)
     await recordBatch(items)
+    await srsMiss(missed)
     await addActivity(items.length, day)
     await db.kv.put({ key: 'activeQuiz', value: { ...s, finished: true, applied: true, grew } })
   })

@@ -1,7 +1,7 @@
 import { single } from './records'
 import { ensureHistory } from './history'
 import { db, notifyChange } from '../db'
-import { addActivity, dayKey, recordStudy, srsApply } from './progress'
+import { addActivity, dayKey, recordStudy, srsApply, srsMiss } from './progress'
 
 // 실행 취소에는 해당 단어와 평가일의 값만 보관한다.
 async function snapshot(id: string, day: string) {
@@ -17,8 +17,10 @@ async function snapshot(id: string, day: string) {
   }
 }
 
+/** schedule: 카드 평가를 복습 일정에 반영할지. 객관식은 이 값과 상관없이 틀렸을 때만 내일 복습에 넣는다 */
 export async function rate(id: string, ok: boolean, schedule: boolean, detail?: { prompt: string; answer: string; picked?: string }) {
   const day = dayKey()
+  const mode = detail?.picked === undefined ? 'flash' : 'choice'
   return db.transaction('rw', db.words, db.kv, async () => {
     // 첫 평가 전의 기존 로컬 기록도 취소할 수 있게 기기별 저장소를 초기화한다.
     await ensureHistory()
@@ -29,8 +31,9 @@ export async function rate(id: string, ok: boolean, schedule: boolean, detail?: 
     await addActivity(1, day)
     const word = (await db.words.get(id))!
     const entry = await single({ id, ok, prompt: detail?.prompt ?? word.foreign, answer: detail?.answer ?? word.korean,
-      given: detail?.picked ?? (ok ? '알아요' : '헷갈려요') }, detail?.picked === undefined ? 'flash' : 'choice', day)
-    if (schedule) await srsApply(id, ok)
+      given: detail?.picked ?? (ok ? '알아요' : '헷갈려요') }, mode, day)
+    if (mode === 'choice') await srsMiss(ok ? [] : [id])
+    else if (schedule) await srsApply(id, ok)
     const after = await snapshot(id, day)
     return { id, day, entry, before, after }
   })

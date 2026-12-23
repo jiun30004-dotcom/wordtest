@@ -35,8 +35,7 @@ export default function Result({ go }: { go: (r: Route) => void }) {
 
   const again = async (ids: ID[], label: string) => {
     if (!ids.length) return
-    await startQuiz({ wordIds: ids, title: `${s.title.split(' · ')[0]} · ${label}`, mode: s.mode, back: s.back })
-    go({ n: 'quiz' })
+    if (await startQuiz({ wordIds: ids, title: `${s.title.split(' · ')[0]} · ${label}`, mode: s.mode, back: s.back })) go({ n: 'quiz' })
   }
 
   const perfect = done.length > 0 && !wrong.length

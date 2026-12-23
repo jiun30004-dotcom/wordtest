@@ -80,15 +80,24 @@ export function recordBatch(items: { id: string; ok?: boolean }[]) {
 export const SRS_DAYS = [1, 3, 7, 14, 30, 60] as const
 /** 하루에 새로 시작하는 카드 수 */
 export const SRS_NEW_PER_DAY = 10
-/** born: 처음 카드로 시작한 날 (하루 새 카드 수 계산용) */
+/** born: 새 카드로 시작한 날 (하루 새 카드 수 계산용). 시험·객관식에서 틀려 들어온 단어는 새 카드가 아니므로 비워 둔다 */
 export type SrsMap = HistoryData['srs']
 
 const addDays = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return dayKey(d) }
+const card = (prev: SrsMap[string] | undefined, box: number, born?: string) =>
+  ({ box, due: addDays(SRS_DAYS[box]), born, at: Math.max(Date.now(), (prev?.at ?? 0) + 1) })
 
 export async function srsApply(id: string, ok: boolean) {
   await editHistory('srs', (local, m) => {
     const box = ok ? Math.min((m[id]?.box ?? -1) + 1, SRS_DAYS.length - 1) : 0
-    local[id] = m[id] = { box, due: addDays(SRS_DAYS[box]), born: m[id]?.born ?? dayKey(), at: Math.max(Date.now(), (m[id]?.at ?? 0) + 1) }
+    local[id] = m[id] = card(m[id], box, m[id] ? m[id].born : dayKey())
+  })
+}
+/** 시험·객관식에서 틀린 단어를 내일 복습에 넣는다. 맞힌 단어까지 넣으면 하루 복습량이 크게 늘어 일정을 바꾸지 않는다 */
+export async function srsMiss(ids: string[]) {
+  if (!ids.length) return
+  await editHistory('srs', (local, m) => {
+    for (const id of ids) local[id] = m[id] = card(m[id], 0, m[id]?.born)
   })
 }
 export function useSrs(): SrsMap {

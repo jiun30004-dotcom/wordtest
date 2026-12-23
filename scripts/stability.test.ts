@@ -357,3 +357,91 @@ check('수동 추가 시 옮긴 단어 보존', kept?.setId===destination && kep
   await run()
   check('서버 사본 삭제 완료 후 비활성화',(await examPref(uid))?.mode==='off')
 }
+
+// 어느 화면에서 시작하든 풀던 시험은 사용자가 확인해야만 교체된다.
+{
+  let asked = 0, answer = false
+  Object.defineProperty(globalThis, 'confirm', { value: () => { asked++; return answer }, configurable: true })
+  const start = (title: string) => startQuiz({ wordIds:[id], title, mode:'sheet' })
+  await db.kv.delete('activeQuiz')
+  await start('풀던 시험')
+  check('풀던 시험이 없으면 묻지 않음', asked===0 && (await loadSession())?.title==='풀던 시험')
+  const open = (await loadSession())!
+  open.ink[0] = [{ t:'p', w:3, p:[0.1,0.1,0.2,0.2] }]
+  await saveDraft(open)
+  const cancelled = await start('새 시험')
+  check('교체를 취소하면 풀던 시험과 필기 유지', JSON.stringify(await loadSession())===JSON.stringify(open))
+  check('취소하면 시작하지 않았다고 알림', asked===1 && cancelled===false)
+  answer = true
+  const replaced = await start('새 시험')
+  check('확인하면 새 시험으로 교체', asked===2 && replaced===true && (await loadSession())?.title==='새 시험')
+  await db.kv.put({ key:'activeQuiz', value:{ ...(await loadSession())!, finished:true } })
+  await start('재시험')
+  check('끝난 시험은 묻지 않고 교체', asked===2 && (await loadSession())?.title==='재시험')
+  await db.kv.delete('activeQuiz')
+  const taps = await Promise.all([start('첫 번째'), start('두 번째')])
+  check('연달아 눌러도 한 번만 시작', asked===2 && taps.filter(Boolean).length===1 && (await loadSession())?.title==='첫 번째')
+}
+
+// 필기는 앱이 맞았는지 알 수 없다. 한 문제씩 푸는 모드에서는 직접 고르기 전까지 채점하지 않는다.
+{
+  const { revealItems } = await import('../src/lib/quiz')
+  const ink = { 0:[{ t:'p' as const, w:3, p:[0.1,0.1,0.2,0.2] }] }
+  const open = (over: Partial<typeof draft>) => revealItems({ ...draft, input:'pen', ink, typed:{}, res:{}, rev:{},
+    items:[{ wordId:id, dir:'f2k' }, { wordId:id, dir:'f2k' }], ...over }, [0,1], new Map([[id,word]]))
+  check('집중 쓰기 필기는 고르기 전까지 미채점', open({ mode:'focus' }).rev[0] && !open({ mode:'focus' }).res[0])
+  check('받아쓰기 필기는 고르기 전까지 미채점', open({ mode:'tts' }).rev[0] && !open({ mode:'tts' }).res[0])
+  check('빈칸은 바로 오답', open({ mode:'focus' }).res[1]==='x')
+  check('시험지 필기는 정답으로 두고 틀린 칸만 고침', open({ mode:'sheet' }).res[0]==='o')
+  const typed = open({ mode:'focus', input:'type', ink:{}, typed:{ 0:'사과', 1:'배' } })
+  check('타이핑은 바로 채점', typed.res[0]==='o' && typed.res[1]==='x')
+  check('이미 채점한 답은 유지', open({ mode:'sheet', rev:{ 0:true }, res:{ 0:'x' } }).res[0]==='x')
+}
+
+// 시험과 객관식에서 틀린 단어만 내일 복습에 넣는다. 맞힌 단어의 일정과 하루 새 카드 수는 그대로 둔다.
+{
+  const { editHistory } = await import('../src/lib/history')
+  const [unseen, passed, slipped, learned, mixed, picked] = [801,802,803,804,805,806].map(fixedId)
+  const others = Array.from({ length:20 }, (_,i) => ({ id:fixedId(i+820) }))
+  const tomorrow = offset(dayKey(),1), old = { box:3, due:offset(dayKey(),9), born:'2026-01-01', at:1 }
+  const srs = async () => (await readHistory()).srs
+  const same = (a: unknown, b: unknown) => JSON.stringify(a)===JSON.stringify(b)
+  await db.kv.clear()
+  await db.words.bulkPut([unseen,passed,slipped,learned,mixed,picked].map((id,i) => ({ ...word, id, foreign:'단어'+i })))
+  await editHistory('srs', (local, total) => { for (const id of [slipped,learned,picked]) local[id] = total[id] = { ...old } })
+  const take = async (answers: [string, 'o'|'x'|'p'][], strict = true) => {
+    await startQuiz({ wordIds:answers.map(([id]) => id), title:'복습 일정', mode:'sheet' })
+    const s = (await loadSession())!
+    s.strict = strict
+    s.items = answers.map(([wordId]) => ({ wordId, dir:'f2k' as const }))
+    answers.forEach(([,r],i) => { s.rev[i] = true; s.res[i] = r })
+    return () => complete(s, new Map())
+  }
+  const lateFail = (_: unknown, key: string) => { if (key==='activeQuiz') throw new Error('저장 실패 모의') }
+  const finish = await take([[unseen,'x'],[passed,'o'],[slipped,'x'],[learned,'o'],[mixed,'x'],[mixed,'o']])
+  db.kv.hook('updating', lateFail)
+  check('시험 저장이 실패하면 복습 일정도 그대로', await rejects(finish) && !(await srs())[unseen] && same((await srs())[slipped],old))
+  db.kv.hook('updating').unsubscribe(lateFail)
+  await finish()
+  const after = await srs()
+  check('시험에서 틀린 단어는 내일 복습', after[unseen]?.box===0 && after[unseen].due===tomorrow)
+  check('외우던 단어도 틀리면 내일부터 다시', after[slipped].box===0 && after[slipped].due===tomorrow && after[slipped].born==='2026-01-01')
+  check('맞힌 단어의 일정은 그대로', !after[passed] && same(after[learned],old))
+  check('같은 단어를 한 번이라도 틀리면 내일 복습', after[mixed]?.due===tomorrow)
+  check('틀린 단어가 들어와도 오늘 새 카드 수 유지', srsSplit(others,after,10).fresh.length===10)
+  await srsApply(unseen,true)
+  check('들어온 단어를 카드로 복습해도 새 카드 수 유지', srsSplit(others,await srs(),10).fresh.length===10)
+  await (await take([[passed,'p']],false))()
+  check('관대 모드의 부분 정답은 복습에 넣지 않음', !(await srs())[passed])
+  await (await take([[passed,'p']],true))()
+  check('엄격 모드의 부분 정답은 내일 복습', (await srs())[passed]?.due===tomorrow)
+  const choice = (ok: boolean) => rate(picked, ok, false, { prompt:'단어', answer:'사과', picked:ok ? '사과' : '배' })
+  await choice(true)
+  check('객관식 정답은 일정 유지', same((await srs())[picked],old))
+  const missed = await choice(false)
+  check('객관식 오답은 내일 복습', (await srs())[picked].box===0 && (await srs())[picked].due===tomorrow)
+  await undoRating(missed)
+  check('객관식 평가를 취소하면 일정 복구', same((await srs())[picked],old))
+  await rate(picked,false,false)
+  check('일정에 반영하지 않는 카드 복습은 그대로', same((await srs())[picked],old))
+}

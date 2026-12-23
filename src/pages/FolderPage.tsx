@@ -92,8 +92,7 @@ export default function FolderPage({ id, go }: { id: ID; go: (r: Route) => void 
   }
   const run = async (list: typeof words, label: string, mode: Mode) => {
     if (!list.length) return alert('해당하는 단어가 없습니다.')
-    await startQuiz({ wordIds: list.map((w) => w.id!), title: `${folder.name} · ${label}`, mode, back: { n: 'folder', id } })
-    go({ n: 'quiz' })
+    if (await startQuiz({ wordIds: list.map((w) => w.id!), title: `${folder.name} · ${label}`, mode, back: { n: 'folder', id } })) go({ n: 'quiz' })
   }
   const study = (ws: typeof words, label: string) => go({ n: 'study', ids: ws.map((w) => w.id!), title: `${folder.name} · ${label}`, back: { n: 'folder', id } })
   const drill = (ws: typeof words, kind: 'flash' | 'choice', label: string, cram?: boolean) => go({ n: 'drill', kind, cram, ids: ws.map((w) => w.id!), title: `${folder.name} · ${label}`, back: { n: 'folder', id } })

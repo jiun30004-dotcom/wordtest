@@ -16,7 +16,7 @@ const DIR_KEY = 'drillDir'
 /**
  * 폰용 암기 모드 (쓰지 않고 누르기만 한다)
  * - flash: 카드를 눌러 뒤집고 "알아요 / 헷갈려요". 헷갈린 카드는 뒤에서 다시 나온다
- * - choice: 4지선다. 틀린 단어는 끝난 뒤 다시 풀 수 있다
+ * - choice: 4지선다. 틀린 단어는 내일 복습에 들어가고, 끝난 뒤 다시 풀 수 있다
  */
 export default function Drill({ go, kind, ids, title, back, cram }: { go: (r: Route) => void; kind: DrillKind; ids: ID[]; title: string; back?: Back; cram?: boolean }) {
   const settings = useSettings()

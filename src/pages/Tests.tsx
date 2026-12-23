@@ -1,5 +1,5 @@
 import { LoadingState } from '../components/Feedback'
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ChevronRight, ClipboardList, NotebookPen } from 'lucide-react'
 import { db } from '../db'
@@ -7,7 +7,7 @@ import type { Lang, Mode, Word } from '../types'
 import { Seg } from '../components/ui'
 import TestLauncher from '../components/TestLauncher'
 import ResumeCard from '../components/ResumeCard'
-import { loadSession, startQuiz } from '../lib/quiz'
+import { startQuiz } from '../lib/quiz'
 import type { Route } from '../App'
 
 type Tab = 'all' | Lang
@@ -20,19 +20,10 @@ export default function Tests({ go }: { go: (r: Route) => void }) {
   const words = all.filter(w => tab === 'all' || w.lang === tab)
   const name = tab === 'all' ? '전체' : tab === 'es' ? '스페인어' : '영어'
   const back = { n: 'tests' } as const
-  const starting = useRef(false)
 
   const run = async (ws: Word[], label: string, mode: Mode) => {
-    if (!ws.length || starting.current) return
-    starting.current = true
-    try {
-      const active = await loadSession()
-      if (active && !active.finished && !confirm('풀던 시험을 새 시험으로 교체할까요? 취소하면 기존 시험을 그대로 이어갈 수 있어요.')) return
-      await startQuiz({ wordIds: ws.map(w => w.id!), title: `${name} · ${label}`, mode, back })
-      go({ n: 'quiz' })
-    } finally {
-      starting.current = false
-    }
+    if (!ws.length) return
+    if (await startQuiz({ wordIds: ws.map(w => w.id!), title: `${name} · ${label}`, mode, back })) go({ n: 'quiz' })
   }
   const study = (ws: Word[], label: string) => go({ n: 'study', ids: ws.map(w => w.id!), title: `${name} · ${label}`, back })
   const drill = (ws: Word[], kind: 'flash' | 'choice', label: string, cram?: boolean) =>

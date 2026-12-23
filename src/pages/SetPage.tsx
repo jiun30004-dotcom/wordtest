@@ -54,8 +54,7 @@ export default function SetPage({ id, go, focus }: { id: ID; focus?: ID; go: (r:
   const pickedIds = list.filter((w) => picked.has(w.id!)).map((w) => w.id!)
   const run = async (ws: Word[], label: string, mode: Mode) => {
     if (!ws.length) return alert('해당하는 단어가 없습니다.')
-    await startQuiz({ wordIds: ws.map((w) => w.id!), title: `${set.name} · ${label}`, mode, back: { n: 'set', id } })
-    go({ n: 'quiz' })
+    if (await startQuiz({ wordIds: ws.map((w) => w.id!), title: `${set.name} · ${label}`, mode, back: { n: 'set', id } })) go({ n: 'quiz' })
   }
   const study = (ws: Word[], label: string) => go({ n: 'study', ids: ws.map((w) => w.id!), title: `${set.name} · ${label}`, back: { n: 'set', id } })
 

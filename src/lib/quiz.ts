@@ -1,5 +1,8 @@
 import { db, getSettings, uuid } from '../db'
-import type { ID, Direction, Mode, QuizItem, QuizSession, Word } from '../types'
+import { gradeTyping } from './grader'
+import type { ID, Direction, Mode, QuizItem, QuizSession, Res, Word } from '../types'
+
+const verdictToRes = (v: 'correct' | 'partial' | 'wrong'): Res => (v === 'correct' ? 'o' : v === 'partial' ? 'p' : 'x')
 
 export function shuffleArr<T>(a: T[]): T[] {
   const r = [...a]
@@ -40,27 +43,39 @@ export function promptAnswer(it: QuizItem, w: Word | undefined, mode: Mode) {
     : { prompt: w.korean, answer: w.foreign, foreignAnswer: true }
 }
 
-export async function startQuiz(o: { wordIds: ID[]; title: string; mode: Mode; back?: QuizSession['back'] }) {
-  const st = await getSettings()
-  const s: QuizSession = {
-    id: uuid(),
-    title: o.title,
-    mode: o.mode,
-    direction: st.direction,
-    shuffle: st.shuffle,
-    input: st.input,
-    strict: st.gradeMode === 'strict',
-    baseIds: o.wordIds,
-    items: buildItems(o.wordIds, st.direction, st.shuffle),
-    pos: 0,
-    typed: {}, ink: {}, res: {}, rev: {},
-    applied: false, finished: false,
-    ttsAuto: st.ttsAuto,
-    startedAt: Date.now(),
-    back: o.back,
+let starting = false
+
+/** 풀던 시험은 확인을 받아야 교체한다. 시작하지 않았으면 false */
+export async function startQuiz(o: { wordIds: ID[]; title: string; mode: Mode; back?: QuizSession['back'] }): Promise<boolean> {
+  if (starting) return false
+  starting = true
+  try {
+    const active = await loadSession()
+    if (active && !active.finished && !confirm('풀던 시험을 새 시험으로 교체할까요? 취소하면 기존 시험을 그대로 이어갈 수 있어요.')) return false
+    const st = await getSettings()
+    const s: QuizSession = {
+      id: uuid(),
+      title: o.title,
+      mode: o.mode,
+      direction: st.direction,
+      shuffle: st.shuffle,
+      input: st.input,
+      strict: st.gradeMode === 'strict',
+      baseIds: o.wordIds,
+      items: buildItems(o.wordIds, st.direction, st.shuffle),
+      pos: 0,
+      typed: {}, ink: {}, res: {}, rev: {},
+      applied: false, finished: false,
+      ttsAuto: st.ttsAuto,
+      startedAt: Date.now(),
+      back: o.back,
+    }
+    await db.kv.put({ key: 'activeQuiz', value: s })
+    localStorage.setItem('inQuiz', '1')
+    return true
+  } finally {
+    starting = false
   }
-  await db.kv.put({ key: 'activeQuiz', value: s })
-  localStorage.setItem('inQuiz', '1')
 }
 
 export async function loadSession(): Promise<QuizSession | null> {
@@ -69,6 +84,27 @@ export async function loadSession(): Promise<QuizSession | null> {
 export async function clearSession() {
   await db.kv.delete('activeQuiz')
   localStorage.removeItem('inQuiz')
+}
+
+/** 손으로만 쓴 답. 자동으로 채점할 수 없어 맞았는지 직접 골라야 한다 */
+export const handwritten = (s: QuizSession, i: number) => !s.typed[i]?.trim() && !!s.ink[i]?.length
+
+/** 정답 보기. 필기는 시험지에서는 정답으로 두고 틀린 칸만 고치며, 한 문제씩 풀 때는 직접 고를 때까지 채점하지 않는다 */
+export function revealItems(s: QuizSession, idxs: number[], words: Map<ID, Word>): QuizSession {
+  const res = { ...s.res }
+  const rev = { ...s.rev }
+  for (const i of idxs) {
+    if (rev[i]) continue
+    rev[i] = true
+    if (s.input === 'pen' && handwritten(s, i)) {
+      if (s.mode === 'sheet') res[i] ??= 'o'
+    } else if (s.input === 'pen' && !s.typed[i]?.trim()) res[i] ??= 'x'
+    else {
+      const { answer } = promptAnswer(s.items[i], words.get(s.items[i].wordId), s.mode)
+      res[i] = verdictToRes(gradeTyping(answer, s.typed[i] ?? '').verdict)
+    }
+  }
+  return { ...s, res, rev }
 }
 
 /** 오답 판정 (엄격 모드면 부분 정답도 오답) */

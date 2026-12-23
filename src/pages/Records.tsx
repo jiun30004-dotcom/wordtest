@@ -11,7 +11,7 @@ import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
 import { db, useSettings } from '../db'
 import { dayKey, useActivity, useSrs, useStudyLog } from '../lib/progress'
 import { forecast, isExam, offset, viewRecords, retryIds, score, type Entry } from '../lib/records'
-import { loadSession, startQuiz } from '../lib/quiz'
+import { startQuiz } from '../lib/quiz'
 import type { Word } from '../types'
 
 const illustrations = { exams:"completed", errors:"mistake", word:"studying", stats:"success" }
@@ -52,10 +52,7 @@ function Exam({ e, live, go, expanded }: { expanded:boolean; e: Entry; live: Map
   const ids = retryIds(e.items,live)
   const seconds = Math.floor(e.elapsed/1000)
   async function retry() {
-    const active = await loadSession()
-    if (active && !active.finished && !confirm('진행 중인 시험을 종료하고 오답 재시험을 시작할까요?')) return
-    await startQuiz({ wordIds:ids, title:e.title.split(' · ')[0]+' · 오답', mode:e.mode as 'sheet'|'focus'|'tts', back:{n:'tests'} })
-    go({n:'quiz'})
+    if (await startQuiz({ wordIds:ids, title:e.title.split(' · ')[0]+' · 오답', mode:e.mode as 'sheet'|'focus'|'tts', back:{n:'tests'} })) go({n:'quiz'})
   }
   const [open,setOpen] = useState(expanded)
   return <section className={card}>
