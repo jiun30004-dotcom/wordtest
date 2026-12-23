@@ -20,8 +20,10 @@ const loadLimit = (key: string, fallback: LimitOpt): LimitOpt => {
 }
 
 /** 폴더·세트 화면 공용 시험 시작 카드: 단어 수(랜덤 추출) + 모드 선택 + 전체/별표/취약 시험 */
-export default function TestLauncher({ folderLayout, testTab, words, allLabel, onRun, onStudy, onDrill, defaultLimit = 0 }: {
+export default function TestLauncher({ folderLayout, wide, testTab, words, allLabel, onRun, onStudy, onDrill, defaultLimit = 0 }: {
   folderLayout?: boolean
+  /** 넓은 화면에서 가로로 펼쳐 높이를 줄인다 (폴더·세트 화면 상단) */
+  wide?: boolean
   testTab?: boolean
   words: Word[]
   allLabel: string
@@ -141,7 +143,7 @@ export default function TestLauncher({ folderLayout, testTab, words, allLabel, o
   }
 
   return (
-    <section className={folderLayout ? 'launcher' : 'rounded-2xl border border-black/[0.06] bg-white shadow-sm p-5 sm:p-6'}>
+    <section className={folderLayout ? `launcher ${wide ? 'launcher-wide' : ''} ${availPresets.length ? '' : 'no-limit'}` : 'rounded-2xl border border-black/[0.06] bg-white shadow-sm p-5 sm:p-6'}>
       {availPresets.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3 mb-5 pb-5 border-b border-black/[0.06]">
           <div className="inline-flex items-center gap-2">

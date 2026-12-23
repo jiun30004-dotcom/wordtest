@@ -70,7 +70,7 @@ export default function FolderPage({ id, go }: { id: ID; go: (r: Route) => void 
     return (
       <div
         key={s.id}
-        className={compact ? 'flex items-center border-b min-h-14 gap-3' : 'flex items-center gap-3 bg-white border rounded-xl p-4'}
+        className={compact ? 'flex items-center border-b min-h-14 gap-3' : 'min-w-0 flex items-center gap-3 bg-white border rounded-xl p-4'}
       >
         <button className={`flex-1 min-w-0 text-left py-2 ${compact ? 'flex items-center gap-2' : ''}`} onClick={() => go({ n: 'set', id: s.id! })}>
           <span className="block truncate font-semibold flex-1">{s.name}</span>
@@ -127,10 +127,10 @@ export default function FolderPage({ id, go }: { id: ID; go: (r: Route) => void 
             </div>
           </details>
         </header>
-        <div className="grid md:grid-cols-[0.95fr_1fr] gap-4">
+        <div className="grid gap-4 md:gap-7">
           <div className="min-w-0">
-            <h2 className="hidden md:block font-bold text-lg mb-3">폴더 학습</h2>
-            <TestLauncher folderLayout words={words} allLabel="폴더 전체 시험" defaultLimit={30} onRun={run} onStudy={study} onDrill={drill} />
+            <h2 className="sr-only">폴더 학습</h2>
+            <TestLauncher folderLayout wide words={words} allLabel="폴더 전체 시험" defaultLimit={30} onRun={run} onStudy={study} onDrill={drill} />
           </div>
           <section className="min-w-0">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
@@ -150,7 +150,7 @@ export default function FolderPage({ id, go }: { id: ID; go: (r: Route) => void 
             </div>
 
             {rawSets.length > 1 && (
-              <div className="mb-3 space-y-2">
+              <div className="mb-3 grid gap-2 md:grid-cols-2 md:items-center">
                 <SearchField label="세트 검색" value={query} onChange={setQuery} />
                 <div className="grid grid-cols-[1.3fr_1fr] gap-2">
                   <Seg className="segments" small value={setSort === 'new' || setSort === 'old' ? setSort : 'name'}
@@ -206,7 +206,7 @@ export default function FolderPage({ id, go }: { id: ID; go: (r: Route) => void 
                           </div>
                         )}
                         {open && (
-                          <div className={compact ? 'border-t' : 'flex flex-col gap-3'}>
+                          <div className={compact ? 'border-t' : 'grid gap-3 md:grid-cols-2'}>
                             {g.items.map(renderSet)}
                           </div>
                         )}

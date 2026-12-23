@@ -87,10 +87,10 @@ export default function SetPage({ id, go, focus }: { id: ID; focus?: ID; go: (r:
             <span className="hidden sm:inline">이름</span>
           </Btn>
         </header>
-        <div className="grid gap-5 md:grid-cols-[minmax(280px,0.85fr)_minmax(0,1.15fr)] items-start">
-          <section className="min-w-0 md:sticky md:top-5">
-            <h2 className="hidden md:block text-lg font-bold mb-3">세트 학습</h2>
-            <TestLauncher folderLayout words={words} allLabel="세트 전체 시험" onRun={run} onStudy={study} onDrill={drill} />
+        <div className="grid gap-5 md:gap-7">
+          <section className="min-w-0">
+            <h2 className="sr-only">세트 학습</h2>
+            <TestLauncher folderLayout wide words={words} allLabel="세트 전체 시험" onRun={run} onStudy={study} onDrill={drill} />
           </section>
           <section className="min-w-0 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -103,16 +103,18 @@ export default function SetPage({ id, go, focus }: { id: ID; focus?: ID; go: (r:
               </div>
             </div>
 
-            {words.length > 0 && <SearchField label="세트에서 단어 또는 뜻 검색" value={query} onChange={setQuery} />}
-            <Seg className="segments" small
-              value={filter}
-              onChange={setFilter}
-              options={[
-                { v: 'all', label: `전체 ${words.length}` },
-                { v: 'star', label: `별표 ${words.filter(w => w.starred).length}` },
-                { v: 'weak', label: `취약 단어 ${words.filter(isWeak).length}` },
-              ]}
-            />
+            <div className={`grid gap-3 md:items-center ${words.length ? 'md:grid-cols-2' : ''}`}>
+              {words.length > 0 && <SearchField label="세트에서 단어 또는 뜻 검색" value={query} onChange={setQuery} />}
+              <Seg className="segments" small
+                value={filter}
+                onChange={setFilter}
+                options={[
+                  { v: 'all', label: `전체 ${words.length}` },
+                  { v: 'star', label: `별표 ${words.filter(w => w.starred).length}` },
+                  { v: 'weak', label: `취약 단어 ${words.filter(isWeak).length}` },
+                ]}
+              />
+            </div>
             {moving && <MoveDialog source={id} lang={folder.lang} ids={moving}
               close={() => setMoving(null)} done={() => { setMoving(null); exitSelect() }} />}
             {selecting && (
