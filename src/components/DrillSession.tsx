@@ -7,6 +7,7 @@ import { LangBadge } from './Voku'
 type Direction = 'f2k' | 'k2f'
 type Choice = {
   celebrate: boolean
+  encourage: boolean
   options: string[]
   picked: string | null
   choose: (option: string) => void
@@ -164,11 +165,13 @@ function SoundButton({ play }: { play: () => void }) {
 }
 
 function ChoiceQuestion({
-  word, dir, front, answer, say, options, picked, choose, advance, celebrate,
+  word, dir, front, answer, say, options, picked, choose, advance, celebrate, encourage,
 }: Choice & Pick<Session, 'dir' | 'front' | 'answer' | 'say'> & { word: Word }) {
   const answered = picked !== null
   const correct = picked === answer
-  const motion = !answered ? 'idle' : !correct ? 'mistake' : celebrate ? 'jump' : 'smile'
+  const motion = !answered ? 'waiting'
+    : !correct ? (encourage ? 'cheer' : 'mistake')
+    : celebrate ? 'spin' : 'smile'
   return (
     <>
       <section className="choice-content flex-1 min-h-0 overflow-y-auto flex flex-col gap-4 md:gap-6">

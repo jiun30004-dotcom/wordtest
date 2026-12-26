@@ -6,7 +6,7 @@ import { db, useSettings } from '../db'
 import { FolderIcon, LangBadge } from '../components/Voku'
 import { Greeting, StreakCard } from '../components/Progress'
 import ResumeCard from '../components/ResumeCard'
-import { dayKey, srsSplit, useSrs, useStudyLog, weakWord } from '../lib/progress'
+import { dayKey, srsSplit, useActivity, useSrs, useStudyLog, weakWord } from '../lib/progress'
 import type { Word } from '../types'
 import type { Route } from '../App'
 
@@ -17,6 +17,7 @@ export default function Home({ go }: { go: (r: Route) => void }) {
   const words = loadedWords ?? []
   const folders = useLiveQuery(() => db.folders.toArray(), []) ?? []
   const settings = useSettings()
+  const activity = useActivity()
   const log = useStudyLog()
   const isWeak = (w: Word) => weakWord(w, log)
   const srs = useSrs()
@@ -54,8 +55,8 @@ export default function Home({ go }: { go: (r: Route) => void }) {
       <div className="max-w-4xl mx-auto px-5 sm:px-6 py-4 md:py-6 space-y-4 md:space-y-6">
         <h1 className="text-xl font-bold"><span className="md:hidden">써보카</span><span className="hidden md:inline">홈</span></h1>
         <HomeUpdate />
-        <Greeting onSettings={() => go({ n: 'settings' })} />
-        <StreakCard onStats={() => go({ n: 'records', view: 'stats' })}>
+        <Greeting goalMet={activity.today >= settings.dailyGoal} onSettings={() => go({ n: 'settings' })} />
+        <StreakCard activity={activity} onStats={() => go({ n: 'records', view: 'stats' })}>
         {words.length > 0 && (
           <button
             disabled={!!scope.length && !today.length}

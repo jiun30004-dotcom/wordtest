@@ -1,17 +1,33 @@
-import { useRef, useEffect, useState } from 'react'
+import { useRef, useEffect } from 'react'
 import './VokuMotion.css'
+import { listenToVoku } from './vokuGestures'
 const durations = {
   idle: 0,
+  pet: Infinity,
+  patted: 800,
+  press: Infinity,
+  release: 840,
+  dizzy: 1650,
+  nap: Infinity,
+  stretch: 1840,
+  yawn: 2100,
+  dance: 2400,
+  spin: 660,
+  cheer: 1810,
+  waiting: 8000,
+  think: 2100,
+  wake: 880,
   jump: 1810,
   mistake: 2130,
   bounce: 1100,
+  wink: 1450,
   greet: 2480,
   nod: 950,
   smile: 1800
 }
 type Motion = keyof typeof durations
 
-function mount(canvas: HTMLCanvasElement, shade: HTMLSpanElement, initial: Motion) {
+function mount(canvas: HTMLCanvasElement, shade: HTMLSpanElement, initial: Motion, goalMet: boolean) {
   const ctx = canvas.getContext('2d')!,
     img = new Image()
   let mode = initial,
@@ -124,12 +140,22 @@ function mount(canvas: HTMLCanvasElement, shade: HTMLSpanElement, initial: Motio
     window.addEventListener('resize', measure)
   }
 
-  function profile(turn: number) {
+  // Anchor the soft tufts at the forehead so the tips trail each step.
+  function body(layer: HTMLCanvasElement, sway: number) {
+    ctx.save()
+    ctx.translate(0, 94)
+    ctx.transform(1, 0, sway, 1, 0, 0)
+    ctx.drawImage(layer, 0, 0, 282, 94, 0, -94, 282, 94)
+    ctx.restore()
+    ctx.drawImage(layer, 0, 94, 282, 120, 0, 94, 282, 120)
+  }
+
+  function profile(turn: number, sway: number) {
     ctx.save()
     ctx.translate(168, 0)
     ctx.scale(1 - .075 * turn, 1)
     ctx.translate(-168, 0)
-    ctx.drawImage(base, 0, 0)
+    body(base, sway)
     // Slide the face around the curved silhouette while the light stays fixed.
     const angle = turn * 1.39
     const project = (x: number) => 168 + 49 * sin(Math.max(-PI / 2, Math.asin((x - 168) / 49) - angle))
@@ -144,6 +170,28 @@ function mount(canvas: HTMLCanvasElement, shade: HTMLSpanElement, initial: Motio
     ctx.restore()
   }
 
+  const crown = new Path2D('M-21 0 L-27 -23 L-11 -13 L0 -31 L11 -13 L27 -23 L21 0Z')
+  const heart = new Path2D('M0 10 C-22 -4 -8 -15 0 -6 C8 -15 22 -4 0 10Z')
+  const star = new Path2D('M0 -12 Q2 -2 10 0 Q2 2 0 12 Q-2 2 -10 0 Q-2 -2 0 -12Z')
+
+  function accent(path: Path2D, x: number, y: number, scale: number, angle: number, color: string) {
+    if (scale < .01) return
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.rotate(angle)
+    ctx.scale(scale, scale)
+    ctx.lineJoin = 'round'
+    ctx.strokeStyle = '#fff'
+    ctx.lineWidth = 3
+    ctx.stroke(path)
+    ctx.fillStyle = color
+    ctx.fill(path)
+    ctx.restore()
+  }
+
+  let targetX = 0, targetY = 0, gazeX = 0, gazeY = 0
+  let nextBlink = 1700 + Math.random() * 2200
+  let blinkLength = 180
   function render() {
     const t = time % 2600 / 1000,
       phase = time * PI / 1500
@@ -152,7 +200,12 @@ function mount(canvas: HTMLCanvasElement, shade: HTMLSpanElement, initial: Motio
       k = .02 * sin(phase),
       lift = 0,
       down = 0,
-      blink = time % 3700 > 3550
+      blink = false
+    if ((mode === 'idle' || mode === 'waiting') && time > nextBlink + blinkLength) {
+      nextBlink = time + 2300 + Math.random() * 3000
+      blinkLength = 145 + Math.random() * 95
+    }
+    const closing = mode === 'idle' || mode === 'waiting' ? pulse((time - nextBlink) / blinkLength) : 0
     const clamp = (v: number) => Math.max(0, Math.min(1, v))
     const ease = (v: number) => (1 - cos(PI * clamp(v))) / 2
     const greeting = mode === 'greet'
@@ -168,8 +221,8 @@ function mount(canvas: HTMLCanvasElement, shade: HTMLSpanElement, initial: Motio
     if (greeting) {
       offset = distance * (1 - steps / 4)
       // Keep the supporting foot planted. Only the torso rises with each step.
-      k = .018 * weight - .014 * pulse((t - .895) / .13)
-      a = -.02 * sin(PI * steps) - .033 * wave
+      k = .038 * weight - .014 * pulse((t - .895) / .13)
+      a = -.036 * sin(PI * steps) - .033 * wave
       blink = false
     }
     if (mode === 'nod') {
@@ -185,6 +238,7 @@ function mount(canvas: HTMLCanvasElement, shade: HTMLSpanElement, initial: Motio
       h = 144 * u * (1 - u)
       a = .065 * sin(PI * u)
       k += -.09 * pulse(t / .2) + .045 * sin(2 * PI * u) - .085 * pulse((t - .92) / .24)
+      if (t > 1.16) k += .047 * sin(22 * (t - 1.16)) * exp(-7 * (t - 1.16))
       lift = .76 * pulse((t - .08) / .92) - .2 * pulse(t / .17) - .18 * pulse((t - .98) / .35)
     }
     if (mode === 'mistake') {
@@ -194,31 +248,103 @@ function mount(canvas: HTMLCanvasElement, shade: HTMLSpanElement, initial: Motio
       lift = -1.48 * down
       blink = t > .23 && t < 1.35
     }
+    const wink = mode === 'wink' ? ease(t / .22) * ease((1.12 - t) / .32) : 0
+    if (wink) {
+      a = -.105 * wink
+      k += .04 * wink
+      lift = .35 * wink
+    }
     if (mode === 'bounce') {
       const squash = t < .16 ? sin(PI * t / .32) : cos(23 * (t - .16)) * exp(-5 * (t - .16))
       k -= .27 * squash
       lift = -.8 * squash
       blink = blink || t < .24
     }
+    const stretch = mode === 'stretch' ? pulse(t / 1.84) : 0
+    const yawn = mode === 'yawn' ? pulse(t / 2.1) ** 2 : 0
+    const nap = mode === 'nap' ? .5 - .5 * cos(phase * 1.5) : 0
+    const dance = mode === 'dance' ? pulse(t / 2.4) : 0
+    const cheer = mode === 'cheer' ? pulse(t / 1.81) : 0
+    const spin = mode === 'spin' ? clamp((t - .04) / .54) : 0
+    if (stretch || yawn) {
+      k += .09 * stretch - .045 * yawn
+      lift = .46 * stretch - .95 * yawn
+      blink = stretch > .46 || yawn > .16
+      a = -.075 * (stretch + yawn)
+    }
+    if (mode === 'nap') {
+      blink = true
+      k -= .12 * nap
+      a = .12 * nap
+      lift = -1.25
+    }
+    if (mode === 'wake') {
+      h = 19 * pulse(t / .46)
+      k += .07 * sin(15 * t) * exp(-3 * t)
+      lift = .75 * pulse(t / .65)
+    }
+    if (mode === 'think') {
+      a = .18 * pulse(t / 2.1) ** 2
+      lift = -.46 * pulse(t / 2.1)
+    }
+    if (dance || cheer) {
+      const beat = cos(10 * PI * t / 2.4)
+      a = .13 * dance * sin(5 * PI * t / 2.4)
+      k += .056 * (dance + cheer) * beat
+      lift = (dance + cheer) * (.25 + .66 * beat)
+      h = 8 * dance * (1 + beat)
+    }
+    if (spin) {
+      h = 29 * sin(PI * spin)
+      lift = .58 * sin(PI * spin)
+    }
+    const pet = mode === 'pet' || mode === 'patted'
+    const dizzy = mode === 'dizzy' ? pulse(t / 1.65) : 0
+    const tracking = mode === 'idle' && initial === 'greet' && !reduced.matches
+    gazeX += ((tracking ? targetX : 0) - gazeX) * .25
+    gazeY += ((tracking ? targetY : 0) - gazeY) * .25
+    if (tracking) a = .055 * gazeX
+    if (pet) {
+      blink = true
+      a = .06 * sin(phase * 3)
+      k -= .07
+    }
+    if (mode === 'press' || mode === 'release') {
+      const squash = mode === 'press' ? ease(t / .18) : cos(17 * t) * exp(-5 * t)
+      k = -.34 * squash
+      lift = -squash
+      blink = squash > .4
+    }
+    if (dizzy) a = .16 * dizzy * sin(t * 14)
     ctx.setTransform(2, 0, 0, 2, 0, 0)
     ctx.clearRect(0, 0, 240, 240)
     if (initial === 'greet') holder.style.transform = offset ? 'translateX(' + offset + 'px)' : ''
     ctx.translate(120, 232 - h)
+    ctx.save()
+    if (spin) {
+      ctx.translate(0, -68)
+      ctx.rotate(2 * PI * ease(spin))
+      ctx.translate(0, 68)
+    }
     ctx.save()
     ctx.rotate(a)
     ctx.scale(1 - .56 * k, 1 + k)
     ctx.translate(-168, -200)
     // Let the face dip a little farther than the crown during a nod.
     const dip = 6 * nod
+    const sway = .035 * sin(phase - .7) + 1.5 * k + (greeting ? .14 * sin(PI * steps) : 0)
     if (side) {
-      profile(side)
+      profile(side, sway)
     } else if (nod) {
       ctx.drawImage(torso, 0, 0, 282, 97, 0, 0, 282, 97 + dip)
       ctx.drawImage(torso, 0, 97, 282, 48, 0, 97 + dip, 282, 48)
       ctx.drawImage(torso, 0, 145, 282, 69, 0, 145 + dip, 282, 69 - dip)
-    } else ctx.drawImage(torso, 0, 0)
+    } else if (tracking) {
+      body(base, sway)
+      ctx.drawImage(features, gazeX * 5, gazeY * 4)
+    } else body(torso, sway)
     ctx.save()
-    ctx.translate(0, dip)
+    ctx.translate(tracking ? gazeX * 5 : 0, dip + (tracking ? gazeY * 4 : 0))
     if (mode === 'mistake') {
       // Keep a small frown throughout the reaction, including its resting pose.
       ctx.save()
@@ -227,13 +353,24 @@ function mount(canvas: HTMLCanvasElement, shade: HTMLSpanElement, initial: Motio
       ctx.drawImage(img, 159, 124, 20, 12, 159, 124, 20, 12)
       ctx.restore()
     }
-    if (greeting || mode === 'jump' || mode === 'smile') {
-      const joy = greeting ? ease((t - 1.37) / .22) * ease((2.42 - t) / .32) : (1 - cos(PI * Math.max(0, Math.min(1, t / .18, (1.78 - t) / .32)))) / 2
+    if (yawn || mode === 'wake') {
+      const open = yawn || pulse(t / .88)
+      ctx.drawImage(img, 159, 137, 20, 2, 159, 125, 20, 10)
+      ctx.fillStyle = '#582747'
+      ctx.beginPath()
+      ctx.ellipse(169, 130, 4 + open, 2 + 6 * open, 0, 0, PI * 2)
+      ctx.fill()
+    }
+    if (greeting || mode === 'jump' || mode === 'smile' || wink || dance || cheer || spin) {
+      const joy = greeting
+        ? ease((t - 1.37) / .22) * ease((2.42 - t) / .32)
+        : dance || cheer || wink || ease(Math.min(t / .18, (1.78 - t) / .32))
       if (joy > 0) {
         blink = false
         ctx.save()
         // Curve each eye as it narrows, keeping the original shading.
         for (const x of [152, 185]) {
+          if (wink && x === 152) continue
           ctx.drawImage(img, x - 7, 111, 1, 18, x - 6, 111, 12, 18)
           const scale = 1 - .82 * joy
           ctx.globalAlpha = 1 - joy ** 3
@@ -255,8 +392,32 @@ function mount(canvas: HTMLCanvasElement, shade: HTMLSpanElement, initial: Motio
         ctx.restore()
       }
     }
-    if (blink) for (const x of [152, 185]) {
+    const blush = pet ? 1 : dance || cheer || wink || wave || (mode === 'smile' || mode === 'jump' ? pulse(t / 1.8) : 0)
+    if (blush > 0) for (const x of [142, 195]) {
+      const pink = ctx.createRadialGradient(x, 132, 0, x, 132, 13)
+      pink.addColorStop(0, `rgba(255,62,126,${.62 * blush})`)
+      pink.addColorStop(1, 'rgba(255,62,126,0)')
+      ctx.fillStyle = pink
+      ctx.fillRect(x - 13, 119, 26, 26)
+    }
+    if (dizzy) for (const x of [152, 185]) {
+      ctx.drawImage(img, x - 7, 111, 1, 18, x - 7, 111, 14, 18)
+      ctx.beginPath()
+      for (let i = 0; i < 48; i++) {
+        const angle = i / 5 + t * 9
+        ctx.lineTo(x + .15 * i * cos(angle), 120 + .15 * i * sin(angle))
+      }
+      ctx.strokeStyle = '#48243e'
+      ctx.lineWidth = 2.3
+      ctx.stroke()
+    }
+    if (blink || closing > 0) for (const x of [152, 185]) {
       ctx.drawImage(img, x - 6, 110, 12, 2, x - 6, 111, 12, 18)
+      if (!blink && closing < .85) {
+        const height = 16 * (1 - closing)
+        ctx.drawImage(img, x - 6, 112, 12, 16, x - 6, 121 - height / 2, 12, height)
+        continue
+      }
       ctx.beginPath()
       ctx.moveTo(x - 4, 121)
       ctx.quadraticCurveTo(x, 124, x + 4, 121)
@@ -266,6 +427,20 @@ function mount(canvas: HTMLCanvasElement, shade: HTMLSpanElement, initial: Motio
       ctx.stroke()
     }
     ctx.restore()
+    if (dance) {
+      ctx.save()
+      ctx.translate(163, 68)
+      ctx.rotate(-.18)
+      ctx.scale(Math.min(1, dance * 4), Math.min(1, dance * 4))
+      ctx.fillStyle = '#ffcc42'
+      ctx.strokeStyle = '#de8c21'
+      ctx.lineWidth = 2.4
+      ctx.lineJoin = 'round'
+      ctx.fill(crown)
+      ctx.stroke(crown)
+      accent(star, 0, -12, .52, 0, '#ff689c')
+      ctx.restore()
+    }
     for (const [i, d] of [-1, 1].entries()) {
       const raised = i === 1 ? wave : 0
       if (side) {
@@ -291,7 +466,7 @@ function mount(canvas: HTMLCanvasElement, shade: HTMLSpanElement, initial: Motio
         ctx.restore()
       } else {
         const swing = greeting || mode === "nod" || mode === "smile" ? 0 : lift + .14 * sin(phase - .5 + d * .55) + d * a * 2
-        limb(arms[i], 168 + d * 48, 148, 0, 2 * down, -d * swing, 1, 1)
+        limb(arms[i], 168 + d * 48, 148, -7 * d * cheer, 2 * down - 12 * cheer - 19 * stretch, -d * swing, 1 + .16 * cheer, 1 + .16 * cheer)
       }
     }
     ctx.restore()
@@ -303,6 +478,29 @@ function mount(canvas: HTMLCanvasElement, shade: HTMLSpanElement, initial: Motio
       const dx = side * (travel - d * 22 - 3)
       limb(feet[i], 168 + d * 22, 191, dx, -7 * raise, .12 * raise * cos(PI * fraction), 1, 1)
     }
+    ctx.restore()
+    ctx.translate(-168, -200)
+    if (mode === 'nap' || mode === 'think') {
+      ctx.fillStyle = '#8851c9'
+      ctx.font = 'bold 29px system-ui'
+      ctx.fillText(mode === 'think' ? '?' : 'z', 225, 100 - 10 * nap)
+      if (nap) ctx.fillText('Z', 242, 78 - 10 * nap)
+    }
+    // Draw in stage coordinates so the decorations float independently.
+    if (mode === 'wink') {
+      const u = clamp((t - .12) / 1.26)
+      accent(heart, 222 + 12 * u, 99 - 45 * u, 1.25 * pulse(u) ** .6, .23, '#ff659b')
+    }
+    if (mode === 'jump' || dance || spin) {
+      for (const [x, y, delay, size, color] of [
+        [91, 96, .14, 1, '#ffb52c'],
+        [242, 76, .24, 1.15, '#ffbf38'],
+        [255, 110, .4, .7, '#a778ed'],
+      ] as const) {
+        const u = clamp(((spin ? t * 2 : t) - delay) / .94)
+        accent(star, x, y - 41 * u, size * pulse(u), u - .5, color)
+      }
+    }
     shade.style.transform = 'scaleX(' + (1 - h / 170 - k) + ')'
     shade.style.opacity = String(1 - h / 95)
   }
@@ -310,34 +508,57 @@ function mount(canvas: HTMLCanvasElement, shade: HTMLSpanElement, initial: Motio
 
   function frame(now: number) {
     if (stop) return
-    if (!reduced.matches) id = requestAnimationFrame(frame)
-    if (canvas.offsetWidth === 0 || now - last < (mode === 'idle' ? 32 : 15)) return
-    time += Math.min(40, now - last)
-    last = now
     if (reduced.matches) {
-      mode = 'idle'
-      time = 0
+      // Keep the expression even when movement is disabled.
+      if (mode === 'greet') mode = goalMet ? 'dance' : 'smile'
+      if (mode === 'spin' || mode === 'bounce' || mode === 'release') mode = 'smile'
+      time = mode === 'jump' ? 1200 : 600
+      render()
+      return
     }
+    id = requestAnimationFrame(frame)
+    if (canvas.offsetWidth === 0 || now - last < (mode === 'idle' || mode === 'waiting' ? 32 : 15)) return
+    // Complete the spin before the 700 ms answer transition even on slower displays.
+    time += mode === 'spin' && last ? now - last : Math.min(40, now - last)
+    last = now
     if (mode !== 'idle' && time > durations[mode]) {
-      mode = 'idle'
-      time = 0
+      if (mode === 'greet') {
+        const hour = new Date().getHours()
+        play(goalMet ? 'dance' : hour < 5 || hour >= 22 ? 'yawn' : hour < 11 ? 'stretch' : 'idle')
+      } else play(mode === 'waiting' ? 'think' : 'idle')
     }
     render()
   }
 
+  function play(next: Motion) {
+    if (next === 'idle') nextBlink = 1700 + Math.random() * 2200
+    mode = next
+    time = 0
+    if (reduced.matches) frame(performance.now())
+  }
+  let unbind: (() => void) | undefined
   function start() {
     cancelAnimationFrame(id)
+    mode = initial
+    time = 0
     id = requestAnimationFrame(frame)
   }
   img.onload = () => {
     if (stop) return
     prepare()
+    if (initial === 'greet') {
+      unbind = listenToVoku(holder, play, (x, y) => {
+        targetX = Math.max(-1, Math.min(1, x))
+        targetY = Math.max(-1, Math.min(1, y))
+      }, reduced)
+    }
     reduced.addEventListener('change', start)
     start()
   }
   img.src = './voku/motion.png'
   return () => {
     stop = true
+    unbind?.()
     holder.style.transform = ''
     window.removeEventListener('resize', measure)
     reduced.removeEventListener('change', start)
@@ -345,16 +566,15 @@ function mount(canvas: HTMLCanvasElement, shade: HTMLSpanElement, initial: Motio
   }
 }
 
-export default function VokuMotion({ motion = 'idle', className }: { motion?: Motion; className: string }) {
+export default function VokuMotion({ motion = 'idle', goalMet = false, className }: { motion?: Motion; goalMet?: boolean; className: string }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const shade = useRef<HTMLSpanElement>(null)
-  const [taps, setTaps] = useState(0)
   const home = motion === 'greet'
   useEffect(() => {
     if (canvas.current && shade.current) {
-      return mount(canvas.current, shade.current, home && taps ? 'bounce' : motion)
+      return mount(canvas.current, shade.current, motion, goalMet)
     }
-  }, [motion, home, taps])
+  }, [motion, goalMet])
 
   const content = <>
     <span ref={shade} />
@@ -362,6 +582,6 @@ export default function VokuMotion({ motion = 'idle', className }: { motion?: Mo
   </>
   const classes = 'voku-motion ' + className
   return home
-    ? <button type="button" className={classes} aria-label="보쿠" onClick={() => setTaps(n => n + 1)}>{content}</button>
+    ? <button type="button" className={classes} aria-label="보쿠와 놀기">{content}</button>
     : <span className={classes} aria-hidden="true">{content}</span>
 }

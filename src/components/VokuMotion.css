@@ -22,3 +22,9 @@
   background: radial-gradient(ellipse, #68329244, transparent 70%);
 }
 .voku.exam .voku-motion { scale: .9; }
+button.voku-motion {
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}

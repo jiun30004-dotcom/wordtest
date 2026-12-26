@@ -4,8 +4,8 @@ import { useSettings } from '../db'
 import { STAGES, stageCounts, useActivity } from '../lib/progress'
 import type { Word } from '../types'
 
-export function StreakCard({ onStats, children }: { onStats: () => void; children: React.ReactNode }) {
-  const { today, streak, week } = useActivity()
+export function StreakCard({ activity, onStats, children }: { activity: ReturnType<typeof useActivity>; onStats: () => void; children: React.ReactNode }) {
+  const { today, streak, week } = activity
   const goal = useSettings().dailyGoal
   const pct = Math.min(100, today / goal * 100)
   return (
@@ -40,7 +40,7 @@ export function StreakCard({ onStats, children }: { onStats: () => void; childre
 }
 
 
-export function Greeting({ onSettings }: { onSettings: () => void }) {
+export function Greeting({ goalMet, onSettings }: { goalMet: boolean; onSettings: () => void }) {
   const name = useSettings().nickname
   const h = new Date().getHours()
   const hello = h < 5 ? '늦은 시간이에요' : h < 11 ? '좋은 아침이에요' : h < 18 ? '좋은 하루예요' : '좋은 저녁이에요'
@@ -50,7 +50,7 @@ export function Greeting({ onSettings }: { onSettings: () => void }) {
         <div className="text-sm text-sub">{name ? name + '님,' : <button onClick={onSettings}>닉네임 정하기 ›</button>}</div>
         <h2 className="text-[23px] md:text-3xl font-bold">{hello}!</h2>
       </div>
-      <VokuMotion motion="greet" className="w-20 md:w-24" />
+      <VokuMotion motion="greet" goalMet={goalMet} className="w-20 md:w-24" />
     </div>
   )
 }
