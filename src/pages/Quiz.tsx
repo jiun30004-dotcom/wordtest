@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Check, ChevronLeft, ChevronRight, Eraser, LogOut, Maximize2, Pen, Star, Triangle, Undo2, Volume2, X } from 'lucide-react'
 import { db, saveSettings, useSettings } from '../db'
 import { gradeTyping } from '../lib/grader'
-import { dirFor, handwritten, isWrong, promptAnswer, revealItems, shuffleArr } from '../lib/quiz'
+import { dirFor, gradeInk, handwritten, prepareGrading, promptAnswer, revealItems, shuffleArr } from '../lib/quiz'
 import { speak } from '../lib/tts'
 import { complete, saveDraft } from '../lib/records'
 import type { ID, Direction, InputKind, QuizSession, Res, Settings, Stroke, Word } from '../types'
@@ -21,6 +21,7 @@ interface Q {
   setInk: (i: number, st: Stroke[]) => void
   setTyped: (i: number, v: string) => void
   clearCell: (i: number) => void
+  reading: number[]
   reveal: (idxs: number[]) => void
   toggleRes: (i: number) => void
   setRes: (i: number, r: Res) => void
@@ -36,6 +37,7 @@ const clamp = (n: number, a: number, b: number) => Math.max(a, Math.min(b, n))
 export default function Quiz({ go }: { go: (r: Route) => void }) {
   const settings = useSettings()
   const wide = useViewportWide()
+  const [reading, setReading] = useState<number[]>([])
   const [s, setS] = useState<QuizSession | null>(null)
   const [words, setWords] = useState<Map<ID, Word>>(new Map())
   const [tool, setTool] = useState<'pen' | 'eraser'>('pen')
@@ -51,7 +53,7 @@ export default function Quiz({ go }: { go: (r: Route) => void }) {
       if (!cur) return go({ n: 'home' })
       const ws = await db.words.bulkGet(cur.baseIds)
       setWords(new Map(ws.filter(Boolean).map((w) => [w!.id!, w!])))
-      setS(cur)
+      setS(prepareGrading(cur))
     })()
   }, [go])
 
@@ -84,7 +86,37 @@ export default function Quiz({ go }: { go: (r: Route) => void }) {
       setInk: (i, st) => { lastCell.current = i; upd((p) => ({ ...p, ink: { ...p.ink, [i]: st } })) },
       setTyped: (i, v) => upd((p) => ({ ...p, typed: { ...p.typed, [i]: v } })),
       clearCell: (i) => upd((p) => ({ ...p, ink: { ...p.ink, [i]: [] }, typed: { ...p.typed, [i]: '' } })),
-      reveal: (idxs) => upd((p) => revealItems(p, idxs, words)),
+      reading,
+      reveal: async (idxs) => {
+        // 채점 표시로 캔버스가 줄어들기 전에 필기 레이어만 복사한다.
+        const jobs = idxs.flatMap(i => {
+          if (s.rev[i] || !handwritten(s, i)) return []
+          const source = document.querySelector<HTMLCanvasElement>(`[data-cell="${i}"] canvas`)
+          if (!source) return []
+          const copy = document.createElement('canvas')
+          copy.width = source.width
+          copy.height = source.height
+          copy.getContext('2d')?.drawImage(source, 0, 0)
+          const item = s.items[i]
+          const { answer, foreignAnswer } = promptAnswer(item, words.get(item.wordId), s.mode)
+          return [{ i, copy, answer, foreignAnswer }]
+        })
+        upd(p => revealItems(p, idxs, words))
+        if (!jobs.length) return
+        setReading(prev => [...prev, ...jobs.map(job => job.i)])
+        for (const { i, copy, answer, foreignAnswer } of jobs) {
+          try {
+            const { recognize } = await import('../ocr/recognize')
+            const result = await recognize(copy, foreignAnswer ? 'latin' : 'korean')
+            if (result) upd(p => gradeInk(p, i, answer, result))
+          } catch {
+            // 오프라인 첫 사용 또는 모델 실행 실패 시 직접 채점할 수 있다.
+          } finally {
+            copy.width = copy.height = 0
+            setReading(prev => prev.filter(index => index !== i))
+          }
+        }
+      },
       toggleRes: (i) => upd((p) => ({ ...p, res: { ...p.res, [i]: p.res[i] === 'o' ? 'x' : p.res[i] === 'x' || p.res[i] === 'p' ? (p.res[i] === 'p' ? 'x' : 'o') : 'x' } })),
       setRes: (i, r) => upd((p) => ({ ...p, res: { ...p.res, [i]: r } })),
       toggleStar: async (id) => {
@@ -105,6 +137,12 @@ export default function Quiz({ go }: { go: (r: Route) => void }) {
       finish: async (graded) => {
         const cur = sRef.current && { ...sRef.current, res: { ...sRef.current.res, ...graded } }
         if (!cur || finishing.current) return
+        const pending = cur.items.findIndex((_, i) => cur.rev[i] && !cur.res[i])
+        if (pending >= 0) {
+          patch({ pos: pending })
+          alert('아직 채점하지 않은 답안이 있어요. 맞음 또는 틀림을 선택해 주세요.')
+          return
+        }
         finishing.current = true
         const open = cur.items.filter((_, i) => !cur.rev[i]).length
         if (open && !confirm(`정답을 확인하지 않은 ${open}문제는 결과에서 제외됩니다. 결과를 볼까요?`)) {
@@ -122,11 +160,11 @@ export default function Quiz({ go }: { go: (r: Route) => void }) {
       },
       say: (w, rate = 1) => w && speak(w.foreign, w.lang, settings.enVoice, rate),
     }
-  }, [s, words, settings, tool, accept, patch, go])
+  }, [s, words, settings, tool, accept, patch, go, reading])
 
   if (!s || !q) return <LoadingState />
 
-  const doneCount = s.items.reduce((n, _, i) => n + (s.rev[i] ? 1 : 0), 0)
+  const doneCount = s.items.reduce((n, _, i) => n + (s.rev[i] && s.res[i] ? 1 : 0), 0)
   const pct = (doneCount / s.items.length) * 100
 
   // 방향/섞기 변경: 아직 확인하지 않은 문제에만 적용
@@ -220,6 +258,18 @@ export default function Quiz({ go }: { go: (r: Route) => void }) {
   )
 }
 
+function InkReading({ q, index }: { q: Q; index: number }) {
+  const text = q.s.recognized?.[index]
+  const res = q.s.res[index]
+  const busy = q.reading.includes(index) && !res
+  return (
+    <div className="h-6 shrink-0 px-1 text-xs leading-6 text-center overflow-x-auto whitespace-nowrap text-sub" role="status">
+      {busy ? '필기 인식 중…' : text ? `인식 · ${text}${res === 'p' ? ' (부분 정답)' : res ? '' : ' (확인 필요)'}` :
+        res ? '직접 채점' : '인식 불가 · 직접 채점'}
+    </div>
+  )
+}
+
 function PenTools({ q, undo }: { q: Q; undo: () => void }) {
   return (
     <div className="pen-tools flex items-center gap-1.5">
@@ -249,6 +299,7 @@ function AnswerArea({ idx, q, className = '', big, onEnter, zoom = 1, onZoom }: 
   const revealed = !!s.rev[idx]
   const strokes = s.ink[idx] ?? []
   const typed = s.typed[idx] ?? ''
+  const typedSize = foreignAnswer ? (big ? 'text-[28px]' : 'text-xl') : (big ? 'text-2xl' : 'text-base')
   const res = s.res[idx]
   const g = revealed && typed.trim() ? gradeTyping(answer, typed) : null
   const showCanvas = (s.input === 'pen' && !revealed) || (revealed && strokes.length > 0)
@@ -281,7 +332,7 @@ function AnswerArea({ idx, q, className = '', big, onEnter, zoom = 1, onZoom }: 
   const inkScale = band && cell.h ? Math.max(0.4, (cell.h - band) / cell.h) : 1
 
   return (
-    <div ref={cellRef} data-cell className={`relative overflow-hidden bg-white ${className}`} onClick={revealed ? () => q.toggleRes(idx) : undefined}>
+    <div ref={cellRef} data-cell={idx} className={`relative overflow-hidden bg-white ${className}`} onClick={revealed && !handwritten(s, idx) ? () => q.toggleRes(idx) : undefined}>
       {showCanvas && (
         <div className="absolute inset-0" style={inkScale < 1 ? { transform: `scale(${inkScale})`, transformOrigin: 'top center' } : undefined}>
           <HandCanvas strokes={strokes} onChange={(st) => q.setInk(idx, st)} tool={q.tool} size={PEN_SIZES[q.settings.penSize]} locked={revealed} accept={q.accept} zoom={zoom} />
@@ -296,7 +347,7 @@ function AnswerArea({ idx, q, className = '', big, onEnter, zoom = 1, onZoom }: 
           autoCapitalize="off" autoCorrect="off" autoComplete="off" spellCheck={false}
           lang={foreignAnswer ? w?.lang : 'ko'}
           placeholder={big ? '정답을 입력하세요' : ''}
-          className={`absolute inset-0 w-full h-full bg-transparent outline-none px-9 text-center text-ink placeholder:text-zinc-300 ${big ? 'text-2xl' : 'text-base'}`}
+          className={`absolute inset-0 w-full h-full bg-transparent outline-none px-9 text-center text-ink placeholder:text-zinc-300 ${typedSize}`}
         />
       )}
       {!revealed && onZoom && (
@@ -325,7 +376,7 @@ function AnswerArea({ idx, q, className = '', big, onEnter, zoom = 1, onZoom }: 
           {/* 내 답 (타이핑) 또는 빈칸 표시 — 띠 위쪽 영역 */}
           {(typed.trim() || blank) && (
             <div
-              className={`absolute inset-x-0 top-0 flex items-center justify-center px-8 pointer-events-none ${blank ? 'text-zinc-400' : 'text-ink'} ${blank ? (big ? 'text-base' : 'text-[13px]') : big ? 'text-2xl' : 'text-base'}`}
+              className={`absolute inset-x-0 top-0 flex items-center justify-center px-8 pointer-events-none ${blank ? 'text-zinc-400' : 'text-ink'} ${blank ? (big ? 'text-base' : 'text-[13px]') : typedSize}`}
               style={{ bottom: band }}
             >
               {blank ? '빈칸' : <span className={`truncate ${res === 'x' ? 'line-through decoration-bad/60' : ''}`}>{typed}</span>}
@@ -335,12 +386,12 @@ function AnswerArea({ idx, q, className = '', big, onEnter, zoom = 1, onZoom }: 
             <>
               {/* 타이핑이 정답과 똑같으면 작은 정답은 생략 */}
               {typed.trim() !== answer.trim() && (
-                <div className={`absolute right-2 bottom-1 max-w-[70%] truncate text-accent pointer-events-none ${big ? 'text-base' : 'text-[13px]'}`}>{answerText}</div>
+                <div className={`absolute right-2 bottom-1 max-w-[70%] truncate text-accent pointer-events-none ${foreignAnswer ? (big ? 'text-xl' : 'text-base') : (big ? 'text-base' : 'text-[13px]')}`}>{answerText}</div>
               )}
             </>
           ) : (
             <div className={`absolute inset-x-0 bottom-0 ${big ? 'h-12' : 'h-[30px]'} ${bandCls} flex items-center gap-1 pl-3 pr-1 pointer-events-none`}>
-              <div className={`flex-1 min-w-0 truncate font-semibold ${big ? 'text-2xl text-center pl-6' : 'text-[17px]'}`}>{answerText}</div>
+              <div className={`flex-1 min-w-0 truncate font-semibold leading-snug ${big ? 'text-center pl-6' : ''} ${foreignAnswer ? (big ? 'text-[28px]' : 'text-xl') : (big ? 'text-2xl' : 'text-[17px]')}`}>{answerText}</div>
               {mark}
             </div>
           )}
@@ -395,9 +446,11 @@ function Sheet({ q, wide }: { q: Q; wide: boolean }) {
   const page = start / perPage
   const idxs = Array.from({ length: Math.min(perPage, N - start) }, (_, k) => start + k)
   const allRev = idxs.every((i) => s.rev[i])
-  // 필기는 일단 정답으로 채점하므로 틀린 답을 직접 표시하도록 알린다. 안내가 나와도 문제 수는 그대로 두고 줄 높이만 줄인다
-  const hint = allRev && idxs.some((i) => handwritten(s, i))
-  const rowH = clamp(Math.floor((avail - (hint ? HINT : 0)) / rows), hint ? 60 : 88, wide ? 110 : 100)
+  const hint = idxs.some((i) => s.rev[i] && handwritten(s, i))
+  const pending = idxs.filter((i) => s.rev[i] && !s.res[i]).length
+  const rowH = clamp(Math.floor((avail - (hint ? HINT : 0)) / rows), 88, wide ? 110 : 100)
+  const gradeHeight = 40
+  const reading = idxs.filter(i => q.reading.includes(i) && !s.res[i]).length
   const isLast = page >= pages - 1
   const goto = (p: number) => q.patch({ pos: clamp(p, 0, pages - 1) * perPage })
 
@@ -413,7 +466,7 @@ function Sheet({ q, wide }: { q: Q; wide: boolean }) {
       <div ref={ref} className="flex-1 min-h-0 flex flex-col">
         <div className="flex-1 min-h-0 px-3 md:px-4 pb-3 overflow-auto">
           <div className="rounded-2xl border border-black/[0.06] bg-white shadow-sm overflow-hidden">
-            <div style={{ display: 'grid', gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gridTemplateRows: `${HDR}px repeat(${rows}, ${rowH}px)` }}>
+            <div style={{ display: 'grid', gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gridTemplateRows: `${HDR}px repeat(${rows}, ${rowH + (hint ? gradeHeight + 24 : 0)}px)` }}>
               {/* 헤더 */}
               {Array.from({ length: cols }, (_, c) => (
                 <div key={`h${c}`} className={`${cell} bg-accent-soft text-xs font-semibold text-accent flex items-center justify-center`}>
@@ -428,9 +481,12 @@ function Sheet({ q, wide }: { q: Q; wide: boolean }) {
                   const w = q.words.get(it.wordId)
                   const { prompt } = promptAnswer(it, w, s.mode)
                   const revealed = !!s.rev[i]
+                  const promptSize = it.dir === 'f2k'
+                    ? (prompt.length > 18 ? 'text-[19px]' : 'text-[23px]')
+                    : (prompt.length > 18 ? 'text-base' : 'text-[19px]')
                   const promptCell = (
-                    <div key={`p${i}`} className={`${cell} relative bg-surface flex items-center justify-center px-2 py-[22px] text-center text-ink ${it.dir === 'f2k' ? 'font-medium' : ''}`}>
-                      <span className={`leading-[1.1] [overflow-wrap:anywhere] text-balance min-w-0 max-h-full overflow-auto font-semibold ${prompt.length > 18 ? 'text-base' : 'text-[19px]'}`}>{prompt}</span>
+                    <div key={`p${i}`} className={`${cell} relative bg-surface flex items-center justify-center px-2 pt-7 pb-1 text-center text-ink`}>
+                      <span lang={it.dir === 'f2k' ? w?.lang : 'ko'} className={`leading-snug [overflow-wrap:anywhere] text-balance min-w-0 max-h-full overflow-auto font-semibold ${promptSize}`}>{prompt}</span>
                       <div className="absolute top-0.5 right-0.5 flex">
                         {revealed && (
                           <IconBtn label="발음" onClick={() => q.say(w)}>
@@ -443,8 +499,20 @@ function Sheet({ q, wide }: { q: Q; wide: boolean }) {
                       </div>
                     </div>
                   )
+                  const written = revealed && handwritten(s, i)
                   const ansCell = (
-                    <AnswerArea key={`a${i}`} idx={i} q={q} className={cell} onEnter={() => nextInput(i)} onZoom={(aspect, width) => setZoomed({ idx: i, aspect, width })} />
+                    <div key={`a${i}`} className={`${cell} flex flex-col min-w-0`}>
+                      <AnswerArea idx={i} q={q} className="flex-1 min-h-0" onEnter={() => nextInput(i)} onZoom={(aspect, width) => setZoomed({ idx: i, aspect, width })} />
+                      {written && <InkReading q={q} index={i} />}
+                      {written && (
+                        <div role="group" aria-label={`${i + 1}번 필기 채점`} className="flex shrink-0 gap-1 p-0.5" style={{ height: gradeHeight }}>
+                          <button aria-pressed={s.res[i] === 'x'} onClick={() => q.setRes(i, 'x')}
+                            className="flex-1 flex items-center justify-center rounded-lg"><X size={15} />틀림</button>
+                          <button aria-pressed={s.res[i] === 'o'} onClick={() => q.setRes(i, 'o')}
+                            className="flex-1 flex items-center justify-center rounded-lg"><Check size={15} />맞음</button>
+                        </div>
+                      )}
+                    </div>
                   )
                   return it.dir === 'f2k' ? [promptCell, ansCell] : [ansCell, promptCell]
                 }),
@@ -454,7 +522,7 @@ function Sheet({ q, wide }: { q: Q; wide: boolean }) {
         </div>
         {hint && (
           <div role="status" style={{ height: HINT }} className="shrink-0 flex items-center justify-center text-sm bg-accent-soft text-accent-ink">
-            <span>틀린 답을 눌러 표시하세요 · <strong className="text-bad">오답 {idxs.filter((i) => isWrong(s, i)).length}개</strong></span>
+            <span>{reading ? `필기 인식 중 · 남은 ${reading}개` : pending ? `직접 채점해 주세요 · 남은 ${pending}개` : '채점 완료 · 틀림 또는 맞음으로 수정할 수 있어요'}</span>
           </div>
         )}
       </div>
@@ -474,6 +542,8 @@ function Sheet({ q, wide }: { q: Q; wide: boolean }) {
         <div className="ml-auto flex gap-2 shrink-0">
           {!allRev ? (
             <Btn primary onClick={() => q.reveal(idxs)}>정답 보기</Btn>
+          ) : pending ? (
+            <Btn disabled>미채점 {pending}개</Btn>
           ) : isLast ? (
             <Btn primary onClick={() => q.finish()}>결과 보기</Btn>
           ) : (
@@ -510,7 +580,7 @@ function ZoomCell({ q, z, start, count, onChange }: {
   return (
     <div className="fixed inset-0 z-40 bg-[#24232C]/50 flex overflow-auto p-3" onClick={() => onChange(null)}>
       <div className="m-auto flex flex-col items-center gap-3 max-w-full" onClick={(e) => e.stopPropagation()}>
-        <div className="text-center text-white text-[28px] font-semibold tracking-tight break-words max-w-full">{prompt}</div>
+        <div className={`text-center text-white font-semibold tracking-tight break-words max-w-full ${it.dir === 'f2k' ? 'text-[34px]' : 'text-[28px]'}`}>{prompt}</div>
         <div className="rounded-2xl overflow-hidden border border-black/[0.08] bg-white" style={{ width, height }}>
           <AnswerArea key={z.idx} idx={z.idx} q={q} big zoom={width / z.width} className="w-full h-full" onEnter={() => move(1)} />
         </div>
@@ -607,7 +677,7 @@ function Focus({ q }: { q: Q }) {
       ) : (
         <div className="exam-prompt shrink-0 text-center p-4 md:p-6 rounded-2xl bg-accent-soft">
           <div className="text-xs font-medium text-sub mb-1.5">{it.dir === 'f2k' ? '단어' : '뜻'}</div>
-          <div className="text-[28px] md:text-[34px] font-bold leading-tight break-words">{prompt}</div>
+          <div className={`font-bold leading-snug break-words ${it.dir === 'f2k' ? 'text-[34px] md:text-[42px]' : 'text-[28px] md:text-[34px]'}`}>{prompt}</div>
         </div>
       )}
 
@@ -616,7 +686,10 @@ function Focus({ q }: { q: Q }) {
           <Toggle small on={s.ttsAuto} onChange={(v) => { q.patch({ ttsAuto: v }); saveSettings({ ttsAuto: v }) }} label="발음 자동 재생" />
         </div>
       )}
-      <AnswerArea idx={i} q={q} big className="exam-paper flex-1 min-h-[160px] rounded-2xl border border-[#DCD4EE]" onEnter={enter} />
+      <div className="exam-paper flex-1 min-h-[160px] flex flex-col">
+        <AnswerArea idx={i} q={q} big className="flex-1 min-h-0 rounded-2xl border border-[#DCD4EE]" onEnter={enter} />
+        {revealed && written && <InkReading q={q} index={i} />}
+      </div>
 
       {revealed && w?.example && (
         <div className="shrink-0 text-center leading-snug px-2">
@@ -649,6 +722,11 @@ function Focus({ q }: { q: Q }) {
         <div className="ml-auto flex items-center gap-2">
           {!revealed ? (
             <Btn primary onClick={() => q.reveal([i])}>정답 보기</Btn>
+          ) : written && res ? (
+            <>
+              <Btn onClick={() => q.setRes(i, res === 'o' ? 'x' : 'o')}>{res === 'o' ? '틀림으로 수정' : '맞음으로 수정'}</Btn>
+              <Btn primary onClick={() => next()}>{last ? '결과 보기' : '다음'}</Btn>
+            </>
           ) : written ? (
             <>
               <Btn danger primary={res === 'x'} onClick={() => grade('x')}><X size={16} strokeWidth={2} />틀렸어요</Btn>

@@ -49,6 +49,11 @@ export default defineConfig({
       },
       workbox: {
         clientsClaim: true,
+        runtimeCaching: [{
+          urlPattern: /\.(onnx|wasm)$/,
+          handler: 'CacheFirst',
+          options: { cacheName: 'ink-models', expiration: { maxEntries: 6 } },
+        }],
         // iOS가 고르는 기기별 실행 이미지 전체를 모든 기기에 미리 내려받지 않는다.
         globIgnores: ['launch/**'],
         globPatterns: ['**/*.{js,css,html,svg,png,webp,ico,woff2}'],

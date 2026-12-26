@@ -141,7 +141,7 @@ export default function Study({ go, ids, title, back }: { go: (r: Route) => void
           </button>
         </div>
         <section className="study-card" key={id}>
-          <div className="my-auto">
+          <div className="study-text my-auto">
             <h2 lang={revealed ? w.lang : 'ko'}>{revealed ? w.foreign : w.korean}</h2>
             {revealed && <>
               <p className="text-xl sm:text-2xl text-sub mt-1">{w.korean}</p>
@@ -150,13 +150,13 @@ export default function Study({ go, ids, title, back }: { go: (r: Route) => void
                 {w.exampleKo && <p className="text-sub text-sm">{w.exampleKo}</p>}
               </div>}
             </>}
-            <div className="flex justify-center gap-2 mt-2">
-              {revealed ? <button className="study-icon gap-1 text-accent text-sm px-3" onClick={() => say()}><Volume2 size={18} />발음 듣기</button>
-                : <button className="action primary" onClick={() => setShown(m => ({ ...m, [id]: true }))}><Eye size={17} />정답 보기</button>}
-              <button className="study-icon" aria-label="별표" aria-pressed={!!w.starred} onClick={toggleStar}>
-                <Star size={21} className={w.starred ? 'favorite-star' : 'text-sub'} />
-              </button>
-            </div>
+          </div>
+          <div className="flex shrink-0 justify-center gap-2 mt-2">
+            {revealed ? <button className="study-icon gap-1 text-accent text-sm px-3" onClick={() => say()}><Volume2 size={18} />발음 듣기</button>
+              : <button className="action primary" onClick={() => setShown(m => ({ ...m, [id]: true }))}><Eye size={17} />정답 보기</button>}
+            <button className="study-icon" aria-label="별표" aria-pressed={!!w.starred} onClick={toggleStar}>
+              <Star size={21} className={w.starred ? 'favorite-star' : 'text-sub'} />
+            </button>
           </div>
         </section>
         <section className="study-paper">

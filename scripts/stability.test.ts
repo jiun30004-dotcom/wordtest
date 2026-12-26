@@ -151,6 +151,7 @@ await saveDraft(draft)
 const resumed = (await loadSession())!
 check('임시저장 후 재개', resumed.typed[0] === '과일' && !(await records()).length)
 const shown = new Map([[id,word]])
+check('미채점 답안은 결과 저장 차단', await rejects(() => complete({ ...resumed, res:{} }, shown)) && !(await records()).length)
 db.kv.hook('creating', fail)
 check('상세 저장 실패 감지',await rejects(()=>complete(resumed,shown)))
 db.kv.hook('creating').unsubscribe(fail)
@@ -383,16 +384,33 @@ check('수동 추가 시 옮긴 단어 보존', kept?.setId===destination && kep
   check('연달아 눌러도 한 번만 시작', asked===2 && taps.filter(Boolean).length===1 && (await loadSession())?.title==='첫 번째')
 }
 
-// 필기는 앱이 맞았는지 알 수 없다. 한 문제씩 푸는 모드에서는 직접 고르기 전까지 채점하지 않는다.
+// 인식이 끝나기 전까지 필기는 미채점이다.
 {
-  const { revealItems } = await import('../src/lib/quiz')
+  const { revealItems, prepareGrading, gradeInk, isWrong } = await import('../src/lib/quiz')
   const ink = { 0:[{ t:'p' as const, w:3, p:[0.1,0.1,0.2,0.2] }] }
   const open = (over: Partial<typeof draft>) => revealItems({ ...draft, input:'pen', ink, typed:{}, res:{}, rev:{},
     items:[{ wordId:id, dir:'f2k' }, { wordId:id, dir:'f2k' }], ...over }, [0,1], new Map([[id,word]]))
-  check('집중 쓰기 필기는 고르기 전까지 미채점', open({ mode:'focus' }).rev[0] && !open({ mode:'focus' }).res[0])
-  check('받아쓰기 필기는 고르기 전까지 미채점', open({ mode:'tts' }).rev[0] && !open({ mode:'tts' }).res[0])
+  check('집중 쓰기 필기는 인식 전까지 미채점', open({ mode:'focus' }).rev[0] && !open({ mode:'focus' }).res[0])
+  check('받아쓰기 필기는 인식 전까지 미채점', open({ mode:'tts' }).rev[0] && !open({ mode:'tts' }).res[0])
   check('빈칸은 바로 오답', open({ mode:'focus' }).res[1]==='x')
-  check('시험지 필기는 정답으로 두고 틀린 칸만 고침', open({ mode:'sheet' }).res[0]==='o')
+  const sheet = open({ mode:'sheet' })
+  check('시험지 필기는 인식 전까지 미채점', sheet.rev[0] && !sheet.res[0] && sheet.res[1]==='x')
+  check('입력 방식 변경 후에도 필기 답안은 미채점', !open({mode:'sheet',input:'type'}).res[0])
+  const read = (text: string, confidence = 0.97) => ({ text, confidence })
+  const correct = gradeInk(sheet, 0, '사과', read('사과'))
+  const wrong = gradeInk(sheet, 0, '사과', read('배'))
+  check('필기 인식 정답과 오답 구분', correct.res[0]==='o' && isWrong(wrong,0) && wrong.recognized?.[0]==='배')
+  check('인식 결과가 불확실하면 직접 확인', !gradeInk(sheet,0,'사과',read('사과',0.5)).res[0])
+  check('기호만 인식하면 직접 확인', !gradeInk(sheet,0,'사과',read('.')).res[0])
+  check('늦은 인식 결과가 직접 채점한 오답을 덮어쓰지 않음', gradeInk({ ...sheet,res:{0:'x'} },0,'사과',read('사과')).res[0]==='x')
+  check('집중 쓰기 필기도 부분 정답 적용', gradeInk(open({mode:'focus'}),0,'사과, 애플',read('사과')).res[0]==='p')
+  check('받아쓰기 스페인어 필기도 기존 채점 규칙 적용', gradeInk(open({mode:'tts'}),0,'niño',read('NINO')).res[0]==='o')
+  check('필기가 없는 칸은 인식 대상에서 제외', gradeInk(sheet,1,'사과',read('사과')).res[1]==='x')
+  const old = { ...sheet, manualInkGrading:undefined, res:{ 0:'o' as const, 1:'x' as const } }
+  const updated = prepareGrading(old)
+  check('진행 중인 이전 시험의 자동 정답만 다시 확인', !updated.res[0] && updated.res[1]==='x')
+  check('직접 맞음으로 채점한 필기는 재개해도 유지', prepareGrading({ ...updated, res:old.res }).res[0]==='o')
+  check('완료된 이전 시험은 보존', prepareGrading({ ...old, finished:true }).res[0]==='o')
   const typed = open({ mode:'focus', input:'type', ink:{}, typed:{ 0:'사과', 1:'배' } })
   check('타이핑은 바로 채점', typed.res[0]==='o' && typed.res[1]==='x')
   check('이미 채점한 답은 유지', open({ mode:'sheet', rev:{ 0:true }, res:{ 0:'x' } }).res[0]==='x')

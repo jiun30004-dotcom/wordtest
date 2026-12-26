@@ -105,7 +105,7 @@ export default function Result({ go }: { go: (r: Route) => void }) {
             <ul className="rounded-2xl border border-[var(--line)] bg-white divide-y divide-[var(--line)]">
               {wrong.map(({ it, i }) => {
                 const w = words.get(it.wordId)
-                const mine = s.typed[i]?.trim()
+                const mine = s.typed[i]?.trim() || s.recognized?.[i]
                 const { foreignAnswer } = promptAnswer(it, w, s.mode)
                 return (
                   <li key={i} className="flex items-start p-4 gap-3">
@@ -114,7 +114,7 @@ export default function Result({ go }: { go: (r: Route) => void }) {
                       <p>{w?.korean}</p>
                       {mine && (
                         <p className={`mt-1 text-sm text-sub ${foreignAnswer ? 'md:col-start-1' : 'md:col-start-2'}`}>
-                          내 답 <span className="text-bad line-through">{mine}</span>
+                          {s.recognized?.[i] ? '필기 인식' : '내 답'} <span className="text-bad line-through">{mine}</span>
                         </p>
                       )}
                     </div>

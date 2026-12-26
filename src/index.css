@@ -252,14 +252,17 @@ canvas.ink { touch-action: none; display: block; width: 100%; height: 100%; }
 
 /* 전체 화면 필기 학습 */
 .voku.study-screen { padding-left:0; height:100dvh; overflow:auto; }
+html:has(.study-layout), .study-screen:has(.study-layout) { overflow:hidden; overscroll-behavior:none; }
 .study-layout {
-  width:100%; max-width:920px; margin:auto; height:100%; min-height:490px;
-  display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:auto auto auto minmax(140px,1fr) auto;
+  width:100%; max-width:920px; margin:auto; height:100%;
+  display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:auto auto minmax(0,auto) minmax(110px,1fr) auto;
   padding:4px 12px 12px; gap:10px;
 }
 .study-card, .study-paper { display:flex; flex-direction:column; border:1px solid var(--line); border-radius:18px; background:white; }
-.study-card { padding:14px; overflow:auto; text-align:center; overflow-wrap:anywhere; max-height:32dvh; }
+.study-card { padding:14px; min-height:0; text-align:center; overflow-wrap:anywhere; max-height:40dvh; }
+.study-text { overflow:auto; overscroll-behavior:contain; }
 .study-card h2 { font-size:clamp(32px,6vw,46px); font-weight:750; line-height:1.2; }
+.study-card h2:is([lang=en],[lang=es]) { font-size:clamp(38px,7vw,54px); line-height:1.35; }
 .study-paper { overflow:hidden; }
 .study-tools { display:flex; justify-content:center; padding:4px; border-bottom:1px solid var(--line); gap:2px; }
 .study-tools button, .study-icon { display:flex; align-items:center; justify-content:center; height:42px; border-radius:10px; }
@@ -271,9 +274,9 @@ canvas.ink { touch-action: none; display: block; width: 100%; height: 100%; }
   .study-layout { padding:12px 24px 18px; gap:14px; }
   .study-card { padding:20px; }
 }
-@media(min-width:560px) and (orientation:landscape) {
+@media(min-width:480px) and (orientation:landscape) {
   .study-layout {
-    max-width:1200px; min-height:310px; grid-template-columns:minmax(0,2fr) minmax(0,3fr);
+    max-width:1200px; grid-template-columns:minmax(0,2fr) minmax(0,3fr);
     grid-template-rows:auto auto minmax(0,1fr) auto;
     padding-inline:max(12px,env(safe-area-inset-left),env(safe-area-inset-right));
   }
@@ -283,15 +286,16 @@ canvas.ink { touch-action: none; display: block; width: 100%; height: 100%; }
 }
 @media(max-height:600px) {
   .study-layout { gap:6px; padding-block:0 6px; }
-  .study-card { padding:8px; }
+  .study-card { padding:6px 8px; }
   .study-card h2 { font-size:29px; }
+  .study-card h2:is([lang=en],[lang=es]) { font-size:34px; }
 }
 @media(max-height:480px) {
   .study-screen > section { padding-block:6px; }
   .study-screen > section :is(img, .voku-motion) { width:20dvh; }
   .study-screen > section :is(h1,p) { margin-block:6px; }
 }
-@media(min-width:560px) and (max-width:740px) and (orientation:landscape) {
+@media(min-width:480px) and (max-width:740px) and (orientation:landscape) {
   .study-layout { grid-template-columns:minmax(250px, 42%) minmax(0,1fr); }
   .study-layout .study-icon[aria-pressed] svg.lucide-shuffle { display:none; }
 }

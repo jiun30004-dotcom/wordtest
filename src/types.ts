@@ -70,6 +70,8 @@ export interface QuizSession {
   ink: Record<number, Stroke[]>
   res: Record<number, Res>
   rev: Record<number, boolean>
+  manualInkGrading?: boolean
+  recognized?: Record<number, string>
   applied: boolean
   finished: boolean
   ttsAuto: boolean

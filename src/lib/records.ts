@@ -84,6 +84,7 @@ export function complete(s: QuizSession, shown: Map<string,Word>) {
     let grew = 0
     for (const [i,it] of s.items.entries()) {
       if (!s.rev[i]) continue
+      if (!s.res[i]) throw new Error('채점하지 않은 답안이 있어요.')
       const id = it.wordId
       const w = await db.words.get(id)
       const { prompt, answer } = promptAnswer(it, shown.get(id) ?? w, s.mode)
