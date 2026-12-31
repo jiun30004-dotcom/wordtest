@@ -1,0 +1,6 @@
+PaddleOCR recognition models and character dictionaries (Korean, Latin)
+PaddlePaddle Authors, Apache License 2.0, see ocr-license.txt
+https://github.com/PaddlePaddle/PaddleOCR
+ONNX conversion and dictionaries distributed by monkt
+https://huggingface.co/monkt/paddleocr-onnx/tree/7b02d0a30a07ba2b92ad1ff5a8941ae2c633de65/languages
+korean/rec.onnx and latin/rec.onnx, corresponding dict.txt files, renamed.
