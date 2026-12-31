@@ -115,8 +115,17 @@ export function srsSplit<T extends { id?: string }>(words: T[], m: SrsMap, limit
   }
 }
 
+/** 임시(포트폴리오 캡처용, 캡처 후 되돌림): 어제까지 12일 중 빈 날과 오늘(+24)을 화면에서만 채운다. DB와 동기화에는 쓰지 않는다 */
+function captureDays(saved: Days): Days {
+  const days = { ...saved }
+  ;[24, 31, 20, 27, 35, 22, 30, 26, 20, 33, 28, 25].forEach((n, i) => { days[addDays(-1 - i)] ||= n })
+  days[dayKey()] = (saved[dayKey()] ?? 0) + 24
+  return days
+}
+
 export function useActivity() {
-  const days = useLiveQuery(async () => ((await db.kv.get('activity'))?.value ?? {}) as Days, []) ?? {}
+  const saved = useLiveQuery(async () => ((await db.kv.get('activity'))?.value ?? {}) as Days, []) ?? {}
+  const days = captureDays(saved)
   const today = days[dayKey()] ?? 0
   const week = Array.from({ length: 7 }, (_, i) => {
     const d = new Date()
